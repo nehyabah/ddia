@@ -61,9 +61,15 @@ export function Settings() {
   }
 
   async function reset() {
-    if (!confirm("Erase all XP, streaks, notes and progress for this account? This can't be undone.")) return;
-    setProfile(await api.post<Profile>("/me/reset"));
-    toast("Progress reset");
+    if (!confirm("Erase ALL study progress for this account: XP, streaks, skill levels, every exercise, notes, stories, reviews and history? Your login, job applications and settings are kept. This can't be undone.")) return;
+    try {
+      setProfile(await api.post<Profile>("/me/reset"));
+      // Drop anything cached on this device so no screen shows the old numbers.
+      try { localStorage.removeItem("ddia-outbox"); localStorage.removeItem("ddia-last-visit"); } catch { /* ignore */ }
+      navigator.serviceWorker?.controller?.postMessage("clear-api-cache");
+      toast("Progress reset");
+      setTimeout(() => window.location.assign("/"), 600);
+    } catch (err) { toast((err as Error).message); }
   }
 
   async function logout() {

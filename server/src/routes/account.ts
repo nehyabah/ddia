@@ -75,20 +75,34 @@ account.post("/me/password", (req, res) => {
   res.json({ ok: true });
 });
 
-const PROGRESS_TABLES = ["card_progress", "question_srs", "attempts", "drill_progress", "badges", "boss_wins", "xp_events", "runs", "java_srs", "java_attempts", "java_lesson_reads", "ai_grades", "puzzle_progress", "activity"];
+/**
+ * Every table that holds per-user data, discovered from the schema so new features are always included.
+ * Kept on reset: your login sessions, push subscriptions and job applications (account data, not study progress).
+ */
+const KEEP_ON_RESET = new Set(["users", "sessions", "push_subs", "applications", "app_rounds"]);
+function userTables(): string[] {
+  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((t) => t.name);
+  return tables.filter((t) => (db.prepare(`PRAGMA table_info("${t}")`).all() as { name: string }[]).some((c) => c.name === "user_id"));
+}
 
-account.post("/me/reset", (req, res) => {
+export function resetUser(userId: number) {
   tx(() => {
-    for (const t of PROGRESS_TABLES) db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(req.userId);
-    db.prepare("UPDATE users SET xp = 0, streak = 0, best_streak = 0, last_day = NULL WHERE id = ?").run(req.userId);
+    for (const t of userTables()) if (!KEEP_ON_RESET.has(t)) db.prepare(`DELETE FROM "${t}" WHERE user_id = ?`).run(userId);
+    db.prepare("UPDATE users SET xp = 0, streak = 0, best_streak = 0, last_day = NULL WHERE id = ?").run(userId);
+    // Restart the roadmap and commitment clocks from today.
+    const cols = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
+    for (const c of ["prep_start", "commit_set_at", "partner_alert_day", "last_report_week", "last_push_day"]) if (cols.includes(c)) db.prepare(`UPDATE users SET ${c} = NULL WHERE id = ?`).run(userId);
   });
+}
+account.post("/me/reset", (req, res) => {
+  resetUser(req.userId!);
   res.json(profile(req.userId));
 });
 
 /** Full JSON export of everything you've done, for backup. */
 account.get("/me/export", (req, res) => {
   const out: Record<string, unknown> = { exportedAt: new Date().toISOString(), profile: profile(req.userId) };
-  for (const t of PROGRESS_TABLES) out[t] = db.prepare(`SELECT * FROM ${t} WHERE user_id = ?`).all(req.userId);
+  for (const t of userTables()) if (t !== "sessions" && t !== "push_subs") out[t] = db.prepare(`SELECT * FROM "${t}" WHERE user_id = ?`).all(req.userId);
   res.setHeader("Content-Disposition", `attachment; filename="ddia-export-${localDay()}.json"`);
   res.json(out);
 });

@@ -461,3 +461,24 @@ test("content: every repository challenge is solved by its reference and not by 
   }
   await new Promise((res) => setTimeout(res, 300));
 });
+
+test("reset clears every kind of progress but keeps the login and job applications", async () => {
+  const { resetUser } = await import("../src/routes/account.js");
+  const { ingest } = await import("../src/routes/proficiency.js");
+  const u = newUser("reset");
+  const now = Date.now();
+  db.prepare("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)").run(`tok-${u}`, u, now + 1e9);
+  db.prepare("INSERT INTO coding_progress (user_id, problem_id, attempts, best_passed, total, solved, first_try, updated_at) VALUES (?, 'code-25', 1, 5, 5, 1, 1, ?)").run(u, now);
+  db.prepare("INSERT INTO ladder_progress (user_id, item_id, runs, solved, updated_at) VALUES (?, 'dbg-01', 1, 1, ?)").run(u, now);
+  db.prepare("INSERT INTO applications (user_id, company, created_at, updated_at) VALUES (?, 'Stripe', ?, ?)").run(u, now, now);
+  db.prepare("UPDATE users SET xp = 500, streak = 3, prep_start = '2026-01-01' WHERE id = ?").run(u);
+  ingest(u);
+  const count = (t: string) => (db.prepare(`SELECT COUNT(*) n FROM ${t} WHERE user_id = ?`).get(u) as { n: number }).n;
+  assert.ok(count("evidence") > 0);
+  resetUser(u);
+  for (const t of ["evidence", "coding_progress", "ladder_progress", "proficiency_snapshots"]) assert.equal(count(t), 0, `${t} cleared`);
+  assert.equal(count("sessions"), 1, "still logged in");
+  assert.equal(count("applications"), 1, "job applications kept");
+  const user = db.prepare("SELECT xp, streak, prep_start FROM users WHERE id = ?").get(u) as { xp: number; streak: number; prep_start: string | null };
+  assert.deepEqual([user.xp, user.streak, user.prep_start], [0, 0, null]);
+});
