@@ -5,7 +5,6 @@ import { HttpError, chapterLabel, str } from "../http.js";
 import { chapterLocks } from "./study.js";
 import { computeReadiness } from "./readiness.js";
 import { summary as commitSummary } from "./accountability.js";
-import { javaDueCount } from "./java.js";
 
 export const report = Router();
 const DAY_MS = 86_400_000;
@@ -74,12 +73,9 @@ export function buildReport(u: number, weeksAgo = 0) {
   const xpByDay = perDay("SELECT day, SUM(amount) AS v FROM xp_events WHERE user_id = ? AND day BETWEEN ? AND ? AND reason != 'import' GROUP BY day");
 
   const q = db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(correct), 0) AS c FROM attempts WHERE user_id = ? AND day BETWEEN ? AND ?").get(u, from, to) as { n: number; c: number };
-  const jv = db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(correct), 0) AS c FROM java_attempts WHERE user_id = ? AND day BETWEEN ? AND ?").get(u, from, to) as { n: number; c: number };
   const cardsRead = sum("SELECT COUNT(*) AS v FROM card_progress WHERE user_id = ? AND seen_at BETWEEN ? AND ?", u, from, to);
   const ai = db.prepare("SELECT COUNT(*) AS n, AVG(score) AS avg, SUM(score >= 7) AS passed FROM ai_grades WHERE user_id = ? AND day BETWEEN ? AND ?").get(u, from, to) as { n: number; avg: number | null; passed: number | null };
   const puzzlesSolved = sum("SELECT COUNT(*) AS v FROM puzzle_progress WHERE user_id = ? AND solved = 1 AND solved_day BETWEEN ? AND ?", u, from, to);
-  const javaSolvedNew = sum(`SELECT COUNT(DISTINCT challenge_id) AS v FROM java_attempts a WHERE user_id = ? AND correct = 1 AND day BETWEEN ? AND ?
-    AND NOT EXISTS (SELECT 1 FROM java_attempts b WHERE b.user_id = a.user_id AND b.challenge_id = a.challenge_id AND b.correct = 1 AND b.day < ?)`, u, from, to, from);
 
   // Chapter progress: current mastery for chapters touched this week.
   const mastery = new Map((db.prepare(`
@@ -95,10 +91,6 @@ export function buildReport(u: number, weeksAgo = 0) {
 
   // What needs work.
   const weakChapters = chapters.filter((c) => c.accuracy < 70).map((c) => `${c.label} ${c.title}: ${c.accuracy}% correct this week`);
-  const weakJava = (db.prepare(`
-    SELECT j.topic, j.level, COUNT(*) AS n, SUM(a.correct) AS c FROM java_attempts a JOIN java_challenges j ON j.id = a.challenge_id
-    WHERE a.user_id = ? AND a.day BETWEEN ? AND ? GROUP BY j.level, j.topic HAVING n >= 2 AND c * 1.0 / n < 0.7 ORDER BY c * 1.0 / n LIMIT 4
-  `).all(u, from, to) as { topic: string; level: string; n: number; c: number }[]).map((r) => `Java ${r.level} · ${r.topic}: ${r.c}/${r.n} correct`);
   const missedQs = (db.prepare(`
     SELECT q.prompt FROM question_srs s JOIN questions q ON q.id = s.question_id
     WHERE s.user_id = ? AND s.lapses >= 2 ORDER BY s.lapses DESC, s.updated_at DESC LIMIT 3
@@ -111,8 +103,6 @@ export function buildReport(u: number, weeksAgo = 0) {
   const current = allCh.find((c) => !c.tag && !locks.get(c.id)?.locked && (mastery.get(c.id) ?? 0) < 80);
   const nextSteps: string[] = [];
   if (dueDdia) nextSteps.push(`Clear ${dueDdia} DDIA review${dueDdia === 1 ? "" : "s"} that are due.`);
-  const jd = javaDueCount(u);
-  if (jd) nextSteps.push(`Re-solve ${jd} Java bug${jd === 1 ? "" : "s"} you missed.`);
   if (current) nextSteps.push(`Get ${chapterLabel(current)} (${current.title}) from ${mastery.get(current.id) ?? 0}% to 80% to unlock the next chapter.`);
   if (lowAi) nextSteps.push(`Rewrite ${lowAi} written answer${lowAi === 1 ? "" : "s"} that scored under 7/10.`);
   const goalDays = days.filter((d) => (xpByDay.get(d) ?? 0) >= user.daily_goal).length;
@@ -155,13 +145,13 @@ export function buildReport(u: number, weeksAgo = 0) {
       activeMinutes: Math.round(activeSec / 60), prevActiveMinutes: Math.round(prevActiveSec / 60),
       xp, prevXp, daysActive: days.filter((d) => (secByDay.get(d) ?? 0) > 0 || (xpByDay.get(d) ?? 0) > 0).length, goalDays,
       questions: q.n, questionAccuracy: q.n ? Math.round((q.c / q.n) * 100) : null,
-      javaAnswered: jv.n, javaAccuracy: jv.n ? Math.round((jv.c / jv.n) * 100) : null, javaSolvedNew,
+
       cardsRead, puzzlesSolved, aiGraded: ai.n, aiAvg: ai.avg != null ? Math.round(ai.avg * 10) / 10 : null, aiPassed: ai.passed ?? 0,
       streak: user.streak, bestStreak: user.best_streak, level: levelInfo(user.xp).level, totalXp: user.xp,
     },
     days: days.map((d) => ({ day: d, minutes: Math.round((secByDay.get(d) ?? 0) / 60), xp: xpByDay.get(d) ?? 0 })),
     chapters, prep, readiness: ready, commitment: commit,
-    needsWork: [...weakChapters, ...weakJava, ...missedQs.map((p) => `Keep missing: “${p}”`)].slice(0, 8),
+    needsWork: [...weakChapters, ...missedQs.map((p) => `Keep missing: “${p}”`)].slice(0, 8),
     nextSteps,
   };
 }
@@ -194,7 +184,7 @@ export function renderReportHtml(r: Report, appUrl: string) {
   <table role="presentation" cellspacing="6" style="width:100%;border-collapse:separate"><tr>
     ${stat(fmtMin(t.activeMinutes), `active time${delta(t.activeMinutes, t.prevActiveMinutes)}`)}${stat(String(t.questions), `DDIA answers${t.questionAccuracy != null ? ` · ${t.questionAccuracy}%` : ""}`)}
   </tr><tr>
-    ${stat(String(t.javaSolvedNew), `new Java bugs solved${t.javaAccuracy != null ? ` · ${t.javaAccuracy}%` : ""}`)}${stat(String(t.puzzlesSolved), "puzzles solved")}
+    ${stat(String(t.puzzlesSolved), "puzzles solved")}
   </tr><tr>
     ${stat(String(t.cardsRead), "cards read")}${stat(t.aiAvg != null ? `${t.aiAvg}/10` : "–", `avg AI grade · ${t.aiPassed}/${t.aiGraded} passed`)}
   </tr></table>

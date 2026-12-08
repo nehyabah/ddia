@@ -189,7 +189,7 @@ a.tile-stat:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
 .trackcard:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
 .trackcard .ti{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;color:#fff;flex:none}
 .trackcard .ti svg{width:24px;height:24px}
-.trackcard .ti.ddia{background:var(--grad)} .trackcard .ti.java{background:var(--grad-warm)}
+.trackcard .ti.ddia{background:var(--grad)} .trackcard .ti.warm{background:var(--grad-warm)}
 .trackcard .tx{flex:1;min-width:0}
 .trackcard h4{margin:0;font-family:var(--display);font-size:1.08rem}
 .trackcard p{margin:2px 0 8px;font-size:.82rem;color:var(--muted)}
@@ -348,7 +348,7 @@ a.tile-stat:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
 .confetti i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;animation:fall var(--d,1.6s) cubic-bezier(.25,.6,.4,1) forwards}
 @keyframes fall{to{transform:translate3d(var(--x,0),105vh,0) rotate(var(--r,540deg));opacity:.85}}
 
-/* ===================== Java track ===================== */
+/* ===================== code views ===================== */
 .code{font-family:var(--mono);font-size:.84rem;line-height:1.6;background:var(--code-bg);color:var(--code-ink);border:1px solid var(--line);border-radius:14px;padding:10px 0;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0}
 .code .row{display:flex;min-width:max-content;padding-right:16px;border-left:3px solid transparent;transition:background .15s}
 .code .ln{flex:none;width:38px;text-align:right;padding-right:14px;color:var(--muted);user-select:none;opacity:.7}
@@ -485,7 +485,7 @@ details.explainbox{margin-top:14px}
   --teal:#5CC99A;--tealSoft:#16302A;--amber:#E2B04F;--amberSoft:#30281A;--red:#EF8076;--redSoft:#3A2220;--flameSoft:#3A2418}}
 :root[data-theme="dark"]{--accent:#6E97F7;--accent2:#9DB8FA;--accentSoft:#1B2644;--onAccent:#0B1020;--orange:#F0874F;
   --teal:#5CC99A;--tealSoft:#16302A;--amber:#E2B04F;--amberSoft:#30281A;--red:#EF8076;--redSoft:#3A2220;--flameSoft:#3A2418}
-.trackcard .ti.java,.primary.ai{background:var(--orange);color:#fff}
+.trackcard .ti.warm,.primary.ai{background:var(--orange);color:#fff}
 nav.tabs a.active,.bottomnav a.active{color:var(--accent)}
 .node:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .ic.bolt{background:var(--accentSoft);color:var(--accent)}

@@ -8,7 +8,7 @@ export const history = Router();
 
 type Row = { id: number; kind: string; ref_id: string; answer: string; score: number; result: string; created_at: number };
 const KIND_LABEL: Record<string, string> = {
-  card: "Concept", drill: "Drill", java: "Java bug", puzzle: "Systems puzzle", design: "Design", coding: "Code review", story: "Behavioural", followup: "Follow-up", mock: "Mock interview",
+  card: "Concept", drill: "Drill", puzzle: "Systems puzzle", design: "Design", coding: "Code review", story: "Behavioural", followup: "Follow-up", mock: "Mock interview",
 };
 
 function describe(kind: string, ref: string): { title: string; to: string | null } {
@@ -20,10 +20,6 @@ function describe(kind: string, ref: string): { title: string; to: string | null
     if (kind === "drill") {
       const r = db.prepare("SELECT prompt, chapter_id ch FROM drills WHERE id = ?").get(Number(ref)) as { prompt: string; ch: number } | undefined;
       return { title: r?.prompt ?? "Drill", to: r ? `/chapter/${r.ch}/drill` : null };
-    }
-    if (kind === "java") {
-      const r = db.prepare("SELECT data FROM java_challenges WHERE id = ?").get(ref) as { data: string } | undefined;
-      return { title: r ? (JSON.parse(r.data) as { title: string }).title : "Java bug", to: `/java/c/${ref}` };
     }
     if (kind === "puzzle") return { title: getPuzzle(ref).title, to: `/puzzles/p/${ref}` };
     if (kind === "design") {

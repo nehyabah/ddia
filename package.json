@@ -12,8 +12,6 @@
     "start": "cross-env NODE_ENV=production tsx server/src/index.ts",
     "extract": "node scripts/extract-content.mjs ddia-quest.html server/content/chapters.json",
     "typecheck": "tsc -p client/tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit",
-    "check:java": "tsx scripts/check-java.mjs",
-    "verify:java": "tsx scripts/verify-java.mjs",
     "test": "tsx --test server/test/*.test.ts"
   },
   "engines": {

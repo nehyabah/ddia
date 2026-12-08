@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db } from "../db.js";
 import { HttpError } from "../http.js";
 import { masteryByChapter } from "../progress.js";
-import { CHAPTER_SKILLS, COMPETENCIES, KIND_SKILLS, SKILLS, codingSkills, designSkills, javaSkills, practicalSkills, puzzleSkills } from "../skills.js";
+import { CHAPTER_SKILLS, COMPETENCIES, KIND_SKILLS, SKILLS, codingSkills, designSkills, practicalSkills, puzzleSkills } from "../skills.js";
 import { content, practical } from "./prep.js";
 import { ladder, ladderSkills, prSkills, prs } from "./debugging.js";
 import { CATEGORY_LABEL, repoSkills, repos } from "./repos.js";
@@ -25,6 +25,7 @@ const cols = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]
 if (!cols.includes("track")) db.exec("ALTER TABLE users ADD COLUMN track TEXT NOT NULL DEFAULT 'backend'");
 if (!cols.includes("weekly_hours")) db.exec("ALTER TABLE users ADD COLUMN weekly_hours INTEGER NOT NULL DEFAULT 8");
 if (!cols.includes("lang")) db.exec("ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'ts'");
+db.exec("UPDATE users SET lang = 'ts' WHERE lang = 'java'"); // Java is no longer offered
 
 export const TRACKS = [
   { id: "backend", name: "Backend engineering" }, { id: "fullstack", name: "Full-stack engineering" }, { id: "frontend", name: "Frontend engineering" },
@@ -46,12 +47,6 @@ export function allItems(u: number): Item[] {
     const label = c.tag ?? `Ch ${c.id}`;
     items.push({ kind: "chapter", id: String(c.id), title: `${label}: ${c.title}`, to: `/chapter/${c.id}`, mode: "quick", done: (mastery.get(c.id) ?? 0) >= 80, skills: CHAPTER_SKILLS[c.id] ?? [] });
   }
-  const jSolved = new Set((db.prepare("SELECT DISTINCT challenge_id id FROM java_attempts WHERE user_id = ? AND correct = 1").all(u) as { id: string }[]).map((r) => r.id));
-  const byTopic = new Map<string, { n: number; solved: number }>();
-  for (const r of db.prepare("SELECT id, topic FROM java_challenges").all() as { id: string; topic: string }[]) {
-    const t = byTopic.get(r.topic) ?? { n: 0, solved: 0 }; t.n++; if (jSolved.has(r.id)) t.solved++; byTopic.set(r.topic, t);
-  }
-  for (const [topic, t] of byTopic) items.push({ kind: "java", id: topic, title: `Java bugs: ${topic} (${t.solved}/${t.n})`, to: `/java/play?topic=${encodeURIComponent(topic)}`, mode: "quick", done: t.solved === t.n, skills: javaSkills(topic) });
   const pz = new Map((db.prepare("SELECT puzzle_id, solved FROM puzzle_progress WHERE user_id = ?").all(u) as { puzzle_id: string; solved: number }[]).map((r) => [r.puzzle_id, r.solved]));
   for (const p of db.prepare("SELECT id, track, topic, level, data FROM puzzles ORDER BY position").all() as { id: string; track: string; topic: string; level: string; data: string }[]) {
     if (mongoPuzzle(p.topic) && !mongo) continue;
@@ -126,7 +121,7 @@ practise.put("/me/prefs", (req, res) => {
   const b = req.body ?? {};
   if (b.track != null && !TRACKS.some((t) => t.id === b.track)) throw new HttpError(400, "Unknown track");
   if (b.weeklyHours != null && !(Number(b.weeklyHours) >= 1 && Number(b.weeklyHours) <= 60)) throw new HttpError(400, "Weekly hours: 1-60");
-  if (b.lang != null && !["ts", "js", "java"].includes(b.lang)) throw new HttpError(400, "Language: ts, js or java");
+  if (b.lang != null && !["ts", "js"].includes(b.lang)) throw new HttpError(400, "Language: ts or js");
   const cur = db.prepare("SELECT track, weekly_hours, lang FROM users WHERE id = ?").get(req.userId) as { track: string; weekly_hours: number; lang: string };
   db.prepare("UPDATE users SET track = ?, weekly_hours = ?, lang = ? WHERE id = ?").run(b.track ?? cur.track, b.weeklyHours != null ? Number(b.weeklyHours) : cur.weekly_hours, b.lang ?? cur.lang, req.userId);
   res.json({ ok: true });

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db } from "../db.js";
 import { HttpError } from "../http.js";
 import { localDay } from "../progress.js";
-import { CHAPTER_SKILLS, COMPETENCIES, KIND_SKILLS, SKILL, SKILLS, codingSkills, designSkills, javaSkills, practicalSkills, puzzleSkills, type CompetencyId } from "../skills.js";
+import { CHAPTER_SKILLS, COMPETENCIES, KIND_SKILLS, SKILL, SKILLS, codingSkills, designSkills, practicalSkills, puzzleSkills, type CompetencyId } from "../skills.js";
 import { content, practical } from "./prep.js";
 import { ladder, ladderSkills, prSkills, prs } from "./debugging.js";
 import { repoSkills, repos } from "./repos.js";
@@ -77,12 +77,6 @@ export function ingest(u: number) {
     for (const r of safeAll<{ id: number; correct: number; created_at: number; ch: number; qid: number }>(
       "SELECT a.id, a.correct, a.created_at, q.chapter_id ch, q.id qid FROM attempts a JOIN questions q ON q.id = a.question_id WHERE a.user_id = ? AND a.id > ?", u, maxSrc(u, "a:")))
       put(u, { source: `a:${r.id}`, skills: CHAPTER_SKILLS[r.ch] ?? [], kind: "recall", item: `q${r.qid}`, score: r.correct, at: r.created_at });
-
-    // Java bug-finding: pick root cause + line from options → scaffolded debugging.
-    const topics = new Map(safeAll<{ id: string; topic: string }>("SELECT id, topic FROM java_challenges").map((x) => [x.id, x.topic]));
-    for (const r of safeAll<{ id: number; challenge_id: string; correct: number; lines_exact: number; created_at: number }>(
-      "SELECT id, challenge_id, correct, lines_exact, created_at FROM java_attempts WHERE user_id = ? AND id > ?", u, maxSrc(u, "j:")))
-      put(u, { source: `j:${r.id}`, skills: javaSkills(topics.get(r.challenge_id) ?? ""), kind: "scaffold", item: r.challenge_id, score: r.correct ? (r.lines_exact ? 1 : 0.8) : 0, at: r.created_at });
 
     // Reviewed answers (AI grader judges YOUR answer; still independent work).
     const mocks = safeAll<{ started_at: number; ends_at: number; finished_at: number | null }>("SELECT started_at, ends_at, finished_at FROM mock_sessions WHERE user_id = ?", u);
@@ -166,7 +160,6 @@ export function ingest(u: number) {
 function gradeSkills(kind: string, ref: string): string[] {
   if (kind === "card") { const r = db.prepare("SELECT chapter_id ch FROM cards WHERE id = ?").get(Number(ref)) as { ch: number } | undefined; return CHAPTER_SKILLS[r?.ch ?? 0] ?? []; }
   if (kind === "drill") { const r = db.prepare("SELECT chapter_id ch FROM drills WHERE id = ?").get(Number(ref)) as { ch: number } | undefined; return [...(CHAPTER_SKILLS[r?.ch ?? 0] ?? []), "comm.explain"]; }
-  if (kind === "java") { const r = db.prepare("SELECT topic FROM java_challenges WHERE id = ?").get(ref) as { topic: string } | undefined; return [...javaSkills(r?.topic ?? ""), "comm.explain"]; }
   if (kind === "puzzle") { const r = db.prepare("SELECT track, topic FROM puzzles WHERE id = ?").get(ref) as { track: string; topic: string } | undefined; return r ? puzzleSkills(r.track, r.topic) : []; }
   if (kind === "design") { const p = content.design.find((x) => x.id === ref.split(":")[0]); return designSkills(p?.type); }
   if (kind === "coding") { const p = content.coding.find((x) => x.id === ref); return p ? codingSkills(p as never) : []; }
@@ -263,7 +256,6 @@ function skillsWithContent() {
   if (contentCache) return contentCache;
   const s = new Set<string>();
   Object.values(CHAPTER_SKILLS).flat().forEach((x) => s.add(x));
-  for (const r of safeAll<{ topic: string }>("SELECT DISTINCT topic FROM java_challenges")) javaSkills(r.topic).forEach((x) => s.add(x));
   for (const r of safeAll<{ track: string; topic: string }>("SELECT DISTINCT track, topic FROM puzzles")) puzzleSkills(r.track, r.topic).forEach((x) => s.add(x));
   content.coding.forEach((p) => codingSkills(p as never).forEach((x) => s.add(x)));
   content.design.forEach((p) => designSkills(p.type).forEach((x) => s.add(x)));

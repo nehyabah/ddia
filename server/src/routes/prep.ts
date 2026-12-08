@@ -54,9 +54,9 @@ export type DesignSection = { key: string; title: string; prompt: string; keyPoi
 export type CompanyProfile = { id: string; name: string; summary: string; loop: { round: string; what: string; tips: string[] }[]; values: { name: string; meaning: string }[]; valuesNote?: string; weights: Record<string, number>; focusTopics: string[] };
 export type DesignPrompt = { type?: "system" | "ood" | "api"; company?: string; id: string; title: string; level: string; brief: string; constraints: string[]; sections: DesignSection[]; modelSummary: string };
 export type CodingProblem = {
-  javaOnly?: boolean; company?: string; id: string; title: string; level: string; topic: string; prompt: string; fn: string;
-  starter: { js: string; java: string }; tests: { name: string; call: string; expected: unknown }[];
-  solution: { js: string; java: string }; complexity: string; hints: string[]; keyPoints: string[];
+  company?: string; id: string; title: string; level: string; topic: string; prompt: string; fn: string;
+  starter: { js: string }; tests: { name: string; call: string; expected: unknown }[];
+  solution: { js: string }; complexity: string; hints: string[]; keyPoints: string[];
 };
 export type BehavioralQ = { company?: string; value?: string; id: string; text: string; themes: string[]; level: string; assesses: string; strongSignals: string[]; redFlags: string[]; followUps: string[] };
 export type Behavioral = { themes: { id: string; label: string; description: string }[]; questions: BehavioralQ[]; starGuide: Record<string, string> };
@@ -78,7 +78,7 @@ export const content = {
 };
 export function loadPrep() {
   content.design = [...load<DesignPrompt[]>("design/prompts.json", []), ...load<DesignPrompt[]>("design/ood.json", []), ...load<DesignPrompt[]>("design/api.json", [])];
-  content.coding = [...load<CodingProblem[]>("coding/problems.json", []), ...load<CodingProblem[]>("coding/patterns.json", []), ...load<CodingProblem[]>("coding/concurrency.json", [])];
+  content.coding = [...load<CodingProblem[]>("coding/problems.json", []), ...load<CodingProblem[]>("coding/patterns.json", [])];
   content.behavioral = load("behavioral/questions.json", content.behavioral);
   content.mongo = load("mongo/exercises.json", []);
   content.datasets = load("mongo/datasets.json", {});
@@ -116,13 +116,6 @@ registerReference("design", (id) => {
       `\n\nOverall strong design (context only; grade this section): ${p.modelSummary}`,
   };
 });
-registerReference("coding", (id) => {
-  const p = findOr404(content.coding, id, "problem");
-  return {
-    question: `Coding interview problem (the candidate answered in Java; review the code as an interviewer would: correctness incl. edge cases, complexity, clarity).\n${p.prompt}`,
-    reference: `Expected complexity: ${p.complexity}\nWhat to check:\n${p.keyPoints.map((k) => `- ${k}`).join("\n")}\nTest cases (JS notation):\n${p.tests.map((t) => `- ${t.call} => ${JSON.stringify(t.expected)}`).join("\n")}\nReference solution:\n${p.solution.java}`,
-  };
-});
 registerReference("story", (id) => {
   const q = findOr404(content.behavioral.questions, id, "question");
   return {
@@ -136,14 +129,6 @@ onGraded("design", (u, id, score) => {
   db.prepare(`INSERT INTO design_progress (user_id, prompt_id, section, best_score, updated_at) VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(user_id, prompt_id, section) DO UPDATE SET best_score = MAX(COALESCE(best_score, 0), excluded.best_score), updated_at = excluded.updated_at`)
     .run(u, pid, key, score, Date.now());
-});
-onGraded("coding", (u, id, score) => {
-  db.prepare(`INSERT INTO coding_progress (user_id, problem_id, java_score, updated_at) VALUES (?, ?, ?, ?)
-    ON CONFLICT(user_id, problem_id) DO UPDATE SET java_score = MAX(COALESCE(java_score, 0), excluded.java_score), updated_at = excluded.updated_at`)
-    .run(u, id, score, Date.now());
-  const wasSolved = !!(db.prepare("SELECT solved FROM coding_progress WHERE user_id = ? AND problem_id = ?").get(u, id) as { solved: number } | undefined)?.solved;
-  if (wasSolved && isDue(u, id)) scheduleCoding(u, id, score >= 7);
-  else if (score >= 7) markCodingSolved(u, id, false);
 });
 onGraded("story", (u, id, score) => {
   db.prepare("UPDATE story_links SET best_score = MAX(COALESCE(best_score, 0), ?) WHERE user_id = ? AND question_id = ?").run(score, u, id);
@@ -219,36 +204,35 @@ function markCodingSolved(u: number, id: string, firstTry: boolean) {
   return { xp, badges: addXP(u, xp, `coding:${id}`) };
 }
 prep.get("/coding", (req, res) => {
-  const rows = db.prepare("SELECT problem_id, solved, attempts, best_passed, total, java_score FROM coding_progress WHERE user_id = ?").all(req.userId) as { problem_id: string; solved: number; attempts: number; best_passed: number; total: number; java_score: number | null }[];
+  const rows = db.prepare("SELECT problem_id, solved, attempts, best_passed, total FROM coding_progress WHERE user_id = ?").all(req.userId) as { problem_id: string; solved: number; attempts: number; best_passed: number; total: number }[];
   const srs = new Map((db.prepare("SELECT problem_id, box, due_at FROM coding_srs WHERE user_id = ?").all(req.userId) as { problem_id: string; box: number; due_at: number }[]).map((x) => [x.problem_id, x]));
   res.json(content.coding.map((p) => {
     const r = rows.find((x) => x.problem_id === p.id);
     const sr = srs.get(p.id);
-    return { id: p.id, pattern: (p as { pattern?: string }).pattern ?? null, due: !!sr && sr.due_at <= Date.now(), box: sr?.box ?? 0, nextDue: sr?.due_at ?? null, javaOnly: !!p.javaOnly, company: p.company ?? null, title: p.title, level: p.level, topic: p.topic, solved: !!r?.solved, attempts: r?.attempts ?? 0, bestPassed: r?.best_passed ?? 0, total: p.tests.length, javaScore: r?.java_score ?? null };
+    return { id: p.id, pattern: (p as { pattern?: string }).pattern ?? null, due: !!sr && sr.due_at <= Date.now(), box: sr?.box ?? 0, nextDue: sr?.due_at ?? null, company: p.company ?? null, title: p.title, level: p.level, topic: p.topic, solved: !!r?.solved, attempts: r?.attempts ?? 0, bestPassed: r?.best_passed ?? 0, total: p.tests.length };
   }));
 });
 prep.get("/coding/:id", (req, res) => {
   const p = findOr404(content.coding, String(req.params.id), "problem");
-  const r = db.prepare("SELECT code_js, code_java, solved, attempts FROM coding_progress WHERE user_id = ? AND problem_id = ?").get(req.userId, p.id) as { code_js: string; code_java: string; solved: number; attempts: number } | undefined;
+  const r = db.prepare("SELECT code_js, solved, attempts FROM coding_progress WHERE user_id = ? AND problem_id = ?").get(req.userId, p.id) as { code_js: string; solved: number; attempts: number } | undefined;
   const review = !!r?.solved && isDue(req.userId!, p.id);
   if (review) return res.json({
-    id: p.id, javaOnly: !!p.javaOnly, title: p.title, level: p.level, topic: p.topic, prompt: p.prompt, fn: p.fn, starter: p.starter, hints: p.hints, complexity: p.complexity,
+    id: p.id, title: p.title, level: p.level, topic: p.topic, prompt: p.prompt, fn: p.fn, starter: p.starter, hints: p.hints, complexity: p.complexity,
     tests: p.tests.map((t) => ({ name: t.name, call: t.call, expected: t.expected })),
-    code: { js: p.starter.js, java: p.starter.java }, solved: true, attempts: r!.attempts, solution: null, review: true,
+    code: { js: p.starter.js }, solved: true, attempts: r!.attempts, solution: null, review: true,
   });
   res.json({
-    id: p.id, javaOnly: !!p.javaOnly, title: p.title, level: p.level, topic: p.topic, prompt: p.prompt, fn: p.fn, starter: p.starter, hints: p.hints, complexity: p.complexity,
+    id: p.id, title: p.title, level: p.level, topic: p.topic, prompt: p.prompt, fn: p.fn, starter: p.starter, hints: p.hints, complexity: p.complexity,
     tests: p.tests.map((t) => ({ name: t.name, call: t.call, expected: t.expected })),
-    code: { js: r?.code_js || p.starter.js, java: r?.code_java || p.starter.java }, solved: !!r?.solved, attempts: r?.attempts ?? 0,
+    code: { js: r?.code_js || p.starter.js }, solved: !!r?.solved, attempts: r?.attempts ?? 0,
     solution: r?.solved || (r?.attempts ?? 0) >= 4 ? p.solution : null,
   });
 });
 prep.put("/coding/:id/code", (req, res) => {
   const p = findOr404(content.coding, String(req.params.id), "problem");
-  const lang = req.body?.lang === "java" ? "java" : "js";
   const code = typeof req.body?.code === "string" ? req.body.code.slice(0, 20000) : "";
-  db.prepare(`INSERT INTO coding_progress (user_id, problem_id, code_${lang}, updated_at) VALUES (?, ?, ?, ?)
-    ON CONFLICT(user_id, problem_id) DO UPDATE SET code_${lang} = excluded.code_${lang}, updated_at = excluded.updated_at`).run(req.userId, p.id, code, Date.now());
+  db.prepare(`INSERT INTO coding_progress (user_id, problem_id, code_js, updated_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT(user_id, problem_id) DO UPDATE SET code_js = excluded.code_js, updated_at = excluded.updated_at`).run(req.userId, p.id, code, Date.now());
   res.json({ ok: true });
 });
 /** Tests run in the learner's browser (their own code, sandboxed in a worker); the result is recorded here. */

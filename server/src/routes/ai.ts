@@ -5,7 +5,6 @@ import { z } from "zod";
 import { db } from "../db.js";
 import { BADGES, addXP, localDay } from "../progress.js";
 import { HttpError, int, str } from "../http.js";
-import type { Challenge } from "../javaContent.js";
 import { PASS_SCORE, getPuzzle, markSolved } from "./puzzles.js";
 import { assertUnlocked } from "./study.js";
 import { SPOKEN_NOTE, delivery, readSpoken } from "../delivery.js";
@@ -46,7 +45,7 @@ const Grade = z.object({
 export type GradeResult = z.infer<typeof Grade>;
 
 const SYSTEM = `You are a rigorous but encouraging tutor helping someone prepare for senior software engineering interviews
-(distributed systems from "Designing Data-Intensive Applications", MongoDB internals, and Java debugging).
+(distributed systems from "Designing Data-Intensive Applications", MongoDB internals, and debugging).
 Grade the student's answer against the reference material. Judge substance, not wording: credit correct ideas phrased differently,
 and do not reward length or buzzwords. Point out factual errors explicitly. Keep every list item short. If the answer is empty
 or off-topic, score 0 and say so.`;
@@ -75,15 +74,6 @@ function reference(kind: string, id: string): { question: string; reference: str
     if (!r) throw new HttpError(404, "No such drill");
     if (userIdForLock != null) assertUnlocked(userIdForLock, r.chapter_id);
     return { question: r.prompt, reference: "Key points a strong answer covers:\n" + (JSON.parse(r.points) as string[]).map((p) => `- ${p}`).join("\n") };
-  }
-  if (kind === "java") {
-    const r = db.prepare("SELECT data FROM java_challenges WHERE id = ?").get(id) as { data: string } | undefined;
-    if (!r) throw new HttpError(404, "No such challenge");
-    const c = JSON.parse(r.data) as Challenge;
-    return {
-      question: `Explain the bug in this Java program, why it happens, and how to fix it.\nScenario: ${c.scenario}\n\n${c.code}`,
-      reference: `Root cause: ${c.options[c.answer]}\nExplanation: ${c.explanation}\nFix: ${c.fixNote}\nHow to catch it: ${c.debugTip}`,
-    };
   }
   if (kind === "puzzle") {
     const p = getPuzzle(id);

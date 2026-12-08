@@ -2,7 +2,6 @@ import { Router } from "express";
 import { db } from "../db.js";
 import { HttpError } from "../http.js";
 import { addXP, dueCount, localDay } from "../progress.js";
-import { javaDueCount } from "./java.js";
 import { computeReadiness } from "./readiness.js";
 import { content } from "./prep.js";
 import { getPuzzle } from "./puzzles.js";
@@ -75,7 +74,6 @@ function todayCounts(u: number) {
   return {
     reviews: one("SELECT COUNT(*) n FROM attempts WHERE user_id = ? AND day = ? AND mode = 'review'", day),
     quiz: (chs: number[]) => chs.length ? one(`SELECT COUNT(*) n FROM attempts a JOIN questions q ON q.id = a.question_id WHERE a.user_id = ? AND a.day = ? AND q.chapter_id IN (${chs.map(Number).join(",")})`, day) : 0,
-    java: one("SELECT COUNT(*) n FROM java_attempts WHERE user_id = ? AND day = ?", day),
     puzzles: (track?: string) => one(`SELECT COUNT(*) n FROM puzzle_progress pp JOIN puzzles p ON p.id = pp.puzzle_id WHERE pp.user_id = ? AND pp.solved_day = ?${track ? " AND p.track = ?" : ""}`, ...(track ? [day, track] : [day])),
     design: one("SELECT COUNT(*) n FROM ai_grades WHERE user_id = ? AND day = ? AND kind = 'design'", day),
     coding: one("SELECT COUNT(*) n FROM coding_progress WHERE user_id = ? AND solved_day = ?", day),
@@ -102,9 +100,8 @@ export function buildPlan(u: number) {
   const add = (id: string, label: string, detail: string, to: string, progress: number, target: number) =>
     tasks.push({ id, label, detail, to, progress: Math.min(progress, target), target, done: progress >= target });
 
-  const due = dueCount(u), jdue = javaDueCount(u);
+  const due = dueCount(u);
   if (due > 0 || t.reviews > 0) add("review", "Clear your reviews", `${due} due now`, "/review", t.reviews, Math.max(1, Math.min(20, t.reviews + due)));
-  if (jdue > 0) add("java-review", "Fix Java bugs you missed", `${jdue} due`, "/java/play?mode=review", t.java, Math.min(5, jdue));
   const cdue = codingDue(u);
   const cReviewed = (db.prepare("SELECT COUNT(*) n FROM coding_srs WHERE user_id = ? AND updated_at >= ?").get(u, new Date(localDay() + "T00:00:00").getTime()) as { n: number }).n;
   if (cdue > 0 || cReviewed > 0) add("code-review", "Re-solve coding problems from memory", `${cdue} due · keeps them from fading`, "/coding?due=1", cReviewed, Math.max(1, Math.min(3, cReviewed + cdue)));

@@ -84,7 +84,7 @@ export function Settings() {
       <p className="lede">Level {profile.level} · {profile.xp.toLocaleString()} XP · best streak {profile.bestStreak} {profile.bestStreak === 1 ? "day" : "days"}</p>
       <div className="morelinks">
         <Link to="/notes" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="notes" /></span><span className="tx"><h4>Notes & stars</h4><p style={{ margin: 0 }}>Your revision sheet</p></span><span className="go"><Icon name="arrow" /></span></Link>
-        <Link to="/search" className="trackcard"><span className="ti java" style={{ width: 40, height: 40 }}><Icon name="search" /></span><span className="tx"><h4>Search</h4><p style={{ margin: 0 }}>Cards, terms, questions</p></span><span className="go"><Icon name="arrow" /></span></Link>
+        <Link to="/search" className="trackcard"><span className="ti warm" style={{ width: 40, height: 40 }}><Icon name="search" /></span><span className="tx"><h4>Search</h4><p style={{ margin: 0 }}>Cards, terms, questions</p></span><span className="go"><Icon name="arrow" /></span></Link>
         <Link to="/stats" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="chart" /></span><span className="tx"><h4>Stats</h4><p style={{ margin: 0 }}>Progress, weekly report</p></span><span className="go"><Icon name="arrow" /></span></Link>
         <Link to="/progress" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="chart" /></span><span className="tx"><h4>Engineering progress</h4><p style={{ margin: 0 }}>Skill levels from real evidence</p></span><span className="go"><Icon name="arrow" /></span></Link>
         <Link to="/history" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="review" /></span><span className="tx"><h4>History</h4><p style={{ margin: 0 }}>Past answers and feedback</p></span><span className="go"><Icon name="arrow" /></span></Link>
@@ -275,7 +275,7 @@ function LearningSetup() {
       <input id="wh" className="field" type="number" min={1} max={60} value={p.weeklyHours} onChange={(e) => setP({ ...p, weeklyHours: Number(e.target.value) })} style={{ maxWidth: 120 }} />
       <label className="lbl" htmlFor="lng">Main language</label>
       <select id="lng" className="field" value={p.lang} onChange={(e) => setP({ ...p, lang: e.target.value })}>
-        <option value="ts">TypeScript (recommended)</option><option value="js">JavaScript</option><option value="java">Java</option>
+        <option value="ts">TypeScript (recommended)</option><option value="js">JavaScript</option>
       </select>
       <p className="small muted">Your target study split by competency is on <Link to="/progress">Progress</Link>. Company packs: {p.packs.length ? p.packs.join(", ") : "none"} · <Link to="/companies">change</Link>.</p>
       <button className="primary">Save</button>

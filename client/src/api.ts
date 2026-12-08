@@ -69,7 +69,7 @@ export type Profile = {
   user: { id: number; username: string };
   xp: number; level: number; into: number; need: number;
   streak: number; bestStreak: number; studiedToday: boolean;
-  xpToday: number; dailyGoal: number; dueCount: number; javaDue: number;
+  xpToday: number; dailyGoal: number; dueCount: number;
   badges: Badge[];
 };
 
@@ -119,39 +119,12 @@ export type SearchResult = {
   questions: { id: number; prompt: string; answer: string; explanation: string; chapterId: number; chapterLabel: string }[];
 };
 
-/* ---------- Java debugging track ---------- */
-
-export type JavaLevel = "beginner" | "intermediate" | "advanced" | "expert";
-
-export type JavaOverview = {
-  levels: {
-    id: JavaLevel; label: string; count: number; tried: number; solved: number; due: number; mastery: number;
-    lessons: number; lessonsRead: number; topics: { topic: string; count: number; solved: number; mastery: number }[];
-  }[];
-  due: number;
-  totals: { answered: number; correct: number; exact: number };
-};
-
-export type JavaChallenge = {
-  id: string; level: JavaLevel; topic: string; title: string; kind: "bug" | "output" | "trace";
-  scenario: string; symptom: string | null; code: string; question: string; options: string[];
-  bugLineCount: number; box: number | null;
-};
-
-export type JavaResult = {
-  correct: boolean; answer: number; bugLines: number[]; linesExact: boolean; linesPartial: boolean;
-  explanation: string; fix: string; fixNote: string; debugTip: string;
-  buggyOutput: string | null; fixedOutput: string | null; throws: string | null;
-  xp: number; box: number; newBadges: Badge[];
-};
-
-export type JavaListItem = { id: string; level: JavaLevel; topic: string; title: string; kind: string; box: number | null; reps: number; lapses: number; solved: boolean };
-export type JavaLesson = { id: string; level: JavaLevel; title: string; body: string[]; example?: string; read: boolean };
+export type Level = "beginner" | "intermediate" | "advanced" | "expert";
 
 /* ---------- puzzles ---------- */
 export type PuzzleTrack = { id: string; label: string; count: number; solved: number; topics: { topic: string; count: number; solved: number }[] };
 export type PuzzleView = {
-  id: string; track: string; trackLabel: string; level: JavaLevel; topic: string; title: string; kind: "parsons" | "blanks" | "theory";
+  id: string; track: string; trackLabel: string; level: Level; topic: string; title: string; kind: "parsons" | "blanks" | "theory";
   prompt: string; attempts: number; solved: boolean; revealed: boolean; bestScore: number | null; xp: number; passScore: number; revealAfter: number;
   pool?: string[]; slots?: number; code?: string; blanks?: { options: string[] }[]; question?: string; hint?: string | null;
   reveal?: PuzzleReveal;
@@ -168,7 +141,7 @@ export type WeeklyReport = {
   range: { from: string; to: string; label: string };
   totals: {
     activeMinutes: number; prevActiveMinutes: number; xp: number; prevXp: number; daysActive: number; goalDays: number;
-    questions: number; questionAccuracy: number | null; javaAnswered: number; javaAccuracy: number | null; javaSolvedNew: number;
+    questions: number; questionAccuracy: number | null;
     cardsRead: number; puzzlesSolved: number; aiGraded: number; aiAvg: number | null; aiPassed: number;
     streak: number; bestStreak: number; level: number; totalXp: number;
   };

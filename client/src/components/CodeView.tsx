@@ -9,7 +9,7 @@ const KEYWORDS = new Set((
 
 const TOKEN = /(\/\/.*$|\/\*.*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|@\w+|\b\d[\d_]*(?:\.\d+)?[LlFfDd]?\b|\b[A-Za-z_$][\w$]*\b)/g;
 
-/** Tiny single-line Java highlighter: enough for keywords, strings, numbers, comments and types. */
+/** Tiny single-line code highlighter: enough for keywords, strings, numbers, comments and types. */
 export function highlight(line: string): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0, k = 0;

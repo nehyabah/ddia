@@ -6,7 +6,7 @@ import { Icon, Ring } from "../components/ui";
 type Signals = { knowledge: number | null; accuracy: number | null; practice: number | null; explanation: number | null; coverage: number | null };
 type AreaR = {
   id: string; label: string; weight: number; score: number; band: string; confidence: "low" | "medium" | "high"; evidence: number;
-  idleDays: number | null; decayed: boolean; signals: Signals; items: { questions: number; java: number; puzzles: number };
+  idleDays: number | null; decayed: boolean; signals: Signals; items: { questions: number; puzzles: number };
   weakest?: keyof Signals; action: { label: string; to: string };
 };
 export type Readiness = {
@@ -18,7 +18,7 @@ export type Readiness = {
 const COLS: { k: keyof Signals; label: string; short: string; help: string }[] = [
   { k: "knowledge", label: "Knowledge", short: "Know", help: "Spaced-repetition strength of the questions and bugs in this area." },
   { k: "accuracy", label: "Accuracy", short: "Acc", help: "Your quiz and bug-fix accuracy over the last 30 days." },
-  { k: "practice", label: "Practice", short: "Prac", help: "Puzzles solved and Java bugs you can reliably fix." },
+  { k: "practice", label: "Practice", short: "Prac", help: "Systems puzzles solved." },
   { k: "explanation", label: "Explaining", short: "Expl", help: "Best review scores on written answers in this area." },
   { k: "coverage", label: "Coverage", short: "Cov", help: "How much of the area’s material you’ve touched at all." },
 ];
@@ -130,7 +130,7 @@ export function ReadinessPage() {
           {COLS.map((c) => <li key={c.k}><b>{c.label}</b> ({Math.round(data.weights[c.k] * 100)}%): {c.help}</li>)}
           <li>Anything you haven’t attempted counts as 0. Accuracy is smoothed, so 2 out of 2 isn’t treated as 100%.</li>
           <li>Areas you haven’t practised for over 14 days lose up to 30%, because memory fades.</li>
-          <li>The overall score weights core areas more: concurrency and consistency ×1.2, replication and sharding ×1.1, Java ×0.8.</li>
+          <li>The overall score weights core areas more: concurrency and consistency ×1.2, replication and sharding ×1.1.</li>
           <li>An interview finds your weakest area, so the overall score can’t sit more than 20 points above your weakest core area.</li>
           <li>Bands: 80+ interview ready · 65+ nearly there · 45+ developing · anything above 0 early.</li>
         </ul>

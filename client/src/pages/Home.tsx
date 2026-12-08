@@ -12,7 +12,6 @@ import { CompetencyCard } from "./Progress";
 const BADGE_ICON: Record<string, IconName> = {
   first: "check", combo5: "flame", combo10: "flame", perfect: "star", matcher: "puzzle", reader: "book",
   boss: "skull", master: "trophy", streak7: "flame", goal: "bolt", reviewer: "review", explainer: "mic",
-  bughunter: "bug", eagle: "search", javaexpert: "code",
 };
 
 /** Today: what to do now. Everything else lives in Practise, Interview and Progress. */
@@ -27,9 +26,7 @@ export function Home() {
   // One obvious next step: reviews first, then the next unread/unhealthy chapter.
   const cta = profile.dueCount > 0
     ? { label: `Review ${profile.dueCount} due`, to: "/review", sub: "Spaced repetition works best when you review on time." }
-    : profile.javaDue > 0
-      ? { label: `Fix ${profile.javaDue} ${profile.javaDue === 1 ? "bug" : "bugs"} you missed`, to: "/java/play?mode=review", sub: "Bugs you got wrong are back for another look." }
-      : next
+    : next
         ? { label: next.cardsSeen < next.cardCount ? `Read Ch ${next.id}` : `Quiz Ch ${next.id}`,
             to: `/chapter/${next.id}${next.cardsSeen < next.cardCount ? "/learn" : "/quiz"}`, sub: `Up next: ${next.title}` }
         : { label: "Practise", to: "/practise", sub: "Every chapter is healthy. Pick a skill to push to the next level." };
@@ -43,7 +40,6 @@ export function Home() {
         <div className="tile-stat"><span className="ic3"><Pic name="fire" plain /></span><span><div className="v">{profile.streak}</div><div className="l">day streak</div></span></div>
         <Link to="/stats" className="tile-stat"><span className="ic3"><Pic name="flash" plain /></span><span><div className="v">Lv {profile.level}</div><div className="l">{profile.need - profile.into} XP to next</div></span></Link>
         <Link to="/review" className="tile-stat"><span className="ic3"><Pic name="calender" plain /></span><span><div className="v">{profile.dueCount}</div><div className="l">reviews due</div></span></Link>
-        <Link to="/java/play?mode=review" className="tile-stat"><span className="ic3"><Pic name="computer" plain /></span><span><div className="v">{profile.javaDue}</div><div className="l">bugs to redo</div></span></Link>
       </div>
       <CommitCard />
       <CompetencyCard />

@@ -14,10 +14,6 @@ import { StatsPage } from "./pages/StatsPage";
 import { NotesPage } from "./pages/NotesPage";
 import { SearchPage } from "./pages/SearchPage";
 import { Settings } from "./pages/Settings";
-import { JavaHome } from "./pages/JavaHome";
-import { JavaPlay } from "./pages/JavaPlay";
-import { JavaLessons } from "./pages/JavaLessons";
-import { JavaBrowse } from "./pages/JavaBrowse";
 import { PuzzlePlay, PuzzlesHome } from "./pages/Puzzles";
 import { ReportPage } from "./pages/ReportPage";
 import { ReadinessPage } from "./pages/Readiness";
@@ -47,7 +43,7 @@ function Shell() {
   if (!profile) return null;
   const items: NavItem[] = [
     { to: "/", label: "Today", icon: "home", end: true, match: ["/review", "/commitment"], badge: profile.dueCount },
-    { to: "/practise", label: "Practise", icon: "code", match: ["/chapter", "/coding", "/practical", "/java", "/puzzles", "/estimation", "/mongo", "/prep", "/debug", "/pr", "/repos", "/repo", "/ai"] },
+    { to: "/practise", label: "Practise", icon: "code", match: ["/chapter", "/coding", "/practical", "/puzzles", "/estimation", "/mongo", "/prep", "/debug", "/pr", "/repos", "/repo", "/ai"] },
     { to: "/interview", label: "Interview", icon: "brief", match: ["/mock", "/behavioral", "/deepdive", "/design", "/whyus", "/companies", "/applications", "/readiness"] },
     { to: "/progress", label: "Progress", icon: "chart", match: ["/stats", "/report", "/history", "/roadmap"] },
     { to: "/notes", label: "Notes", icon: "notes", desktopOnly: true },
@@ -123,11 +119,6 @@ export function App() {
             <Route path="/chapter/:id/match" element={<Match />} />
             <Route path="/chapter/:id/drill" element={<DrillPage />} />
             <Route path="/review" element={<RunPage mode="review" />} />
-            <Route path="/java" element={<JavaHome />} />
-            <Route path="/java/play" element={<JavaPlay />} />
-            <Route path="/java/c/:id" element={<JavaPlay />} />
-            <Route path="/java/lessons" element={<JavaLessons />} />
-            <Route path="/java/all" element={<JavaBrowse />} />
             <Route path="/puzzles" element={<PuzzlesHome />} />
           <Route path="/puzzles/play" element={<PuzzlePlay />} />
           <Route path="/puzzles/p/:id" element={<PuzzlePlay />} />

@@ -9,7 +9,7 @@ import { Library } from "./Home";
 type It = { kind: string; id: string; title: string; to: string; done: boolean; level?: string };
 type Sk = { id: string; name: string; competency: string; level: number; next: string; quick: It[]; deep: It[]; counts: { quick: number; deep: number; done: number } };
 type Data = { competencies: { id: string; name: string; level: number | null }[]; skills: Sk[] };
-const KIND_LABEL: Record<string, string> = { chapter: "Reading & quiz", java: "Mini debugging", puzzle: "Puzzle", estimation: "Estimation", coding: "Coding", design: "Design", practical: "Practical", mongo: "MongoDB", ladder: "Debugging", pr: "Code review", repo: "Repository", verify: "Verify AI code", aispec: "Agent spec", aicompare: "Compare", behavioral: "Behavioural", deepdive: "Deep dive", why: "Why us" };
+const KIND_LABEL: Record<string, string> = { chapter: "Reading & quiz", puzzle: "Puzzle", estimation: "Estimation", coding: "Coding", design: "Design", practical: "Practical", mongo: "MongoDB", ladder: "Debugging", pr: "Code review", repo: "Repository", verify: "Verify AI code", aispec: "Agent spec", aicompare: "Compare", behavioral: "Behavioural", deepdive: "Deep dive", why: "Why us" };
 const lvlColor = (l: number) => ["var(--surface3)", "#C9D6F5", "#9DB5EE", "#6E92E4", "#3F6FD9", "#2457D6", "#173C9E"][Math.max(0, Math.min(6, l))];
 
 /** Practise: everything organised by competency and skill, split into quick revision and deep engineering work. */
@@ -31,7 +31,6 @@ export function PractisePage() {
         <Link to="/design" className="qg"><span className="pt-ic"><Pic name="chart" plain /></span><b>Design</b></Link>
         <Link to="/debug" className="qg"><span className="pt-ic"><Pic name="fire" plain /></span><b>Debugging</b></Link>
         <Link to="/pr" className="qg"><span className="pt-ic"><Pic name="file-text" plain /></span><b>Code review</b></Link>
-        <Link to="/java" className="qg"><span className="pt-ic"><Pic name="flash" plain /></span><b>Mini bugs</b></Link>
         <Link to="/puzzles" className="qg"><span className="pt-ic"><Pic name="bulb" plain /></span><b>Puzzles</b></Link>
         <Link to="/estimation" className="qg"><span className="pt-ic"><Pic name="calender" plain /></span><b>Estimation</b></Link>
       </div>

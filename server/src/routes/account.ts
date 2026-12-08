@@ -3,7 +3,6 @@ import { db, contentId, tx } from "../db.js";
 import { endSession, hashPassword, startSession, verifyPassword } from "../auth.js";
 import { BADGES, MAX_BOX, dueCount, earnedBadges, levelInfo, localDay, xpToday } from "../progress.js";
 import { HttpError, int, str } from "../http.js";
-import { javaDueCount } from "./java.js";
 
 export const auth = Router();
 export const account = Router();
@@ -51,7 +50,6 @@ export function profile(userId: number) {
     xpToday: xpToday(userId),
     dailyGoal: u.daily_goal,
     dueCount: dueCount(userId),
-    javaDue: javaDueCount(userId),
     badges: Object.entries(BADGES).map(([id, label]) => ({ id, label, earned: earned.has(id) })),
   };
 }

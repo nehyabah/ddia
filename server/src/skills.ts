@@ -112,19 +112,6 @@ export const CHAPTER_SKILLS: Record<number, string[]> = {
 
 const has = (s: string, ...k: string[]) => k.some((x) => s.includes(x));
 
-/** Java debugging challenges: every one is a debugging exercise plus the language topic it tests. */
-export function javaSkills(topic: string): string[] {
-  const t = topic.toLowerCase();
-  const lang = has(t, "concurren") ? ["conc.threads", "debug.concurrency"]
-    : has(t, "stream", "lambda", "optional", "comparator") ? ["lang.functional"]
-    : has(t, "collection", "hashmap", "treeset", "map api", "priorityqueue", "sublist", "arrays.aslist", "equals", "hashcode") ? ["lang.collections"]
-    : has(t, "exception", "nullpointer", "stack trace") ? ["lang.errors", "debug.stacktrace"]
-    : has(t, "oop", "inherit", "overrid", "polymorph", "abstract", "interface", "encapsul", "composition", "record", "enum", "nested", "constructor", "static", "immutab", "final", "instanceof") ? ["lang.oop"]
-    : has(t, "recursion", "2d array", "array") ? ["dsa.hashing", "lang.semantics"]
-    : ["lang.semantics"];
-  return ["debug.single", ...lang];
-}
-
 /** Systems puzzles by track/topic. */
 export function puzzleSkills(track: string, topic: string): string[] {
   const t = topic.toLowerCase();
@@ -138,9 +125,9 @@ export function puzzleSkills(track: string, topic: string): string[] {
 }
 
 /** Coding problems by pattern/topic. Every coding problem also exercises complexity analysis. */
-export function codingSkills(p: { pattern?: string | null; topic?: string; javaOnly?: boolean; title?: string }): string[] {
+export function codingSkills(p: { pattern?: string | null; topic?: string; title?: string }): string[] {
   const t = `${p.pattern ?? ""} ${p.topic ?? ""} ${p.title ?? ""}`.toLowerCase();
-  if (p.javaOnly || has(t, "concurren")) return ["conc.threads"];
+  if (has(t, "concurren")) return ["conc.threads"];
   const out: string[] = [];
   if (has(t, "dynamic", " dp", "knapsack", "subsequence", "word break", "coin", "edit distance", "climbing", "robber", "unique path")) out.push("dsa.dp");
   if (has(t, "backtrack", "subset", "permutation", "n-queens", "combination", "partition to k")) out.push("dsa.backtracking");
