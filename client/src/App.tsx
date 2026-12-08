@@ -31,6 +31,7 @@ import { CommitmentPage } from "./pages/Commitment";
 import { PracticalList, PracticalPlay } from "./pages/Practical";
 import { HistoryPage } from "./pages/HistoryPage";
 import { ProgressPage } from "./pages/Progress";
+import { InterviewPage, PractisePage } from "./pages/Practise";
 import { ApplicationsPage, DeepDivePage, EstimationList, EstimationPlay, RoadmapPage, WhyUsPage } from "./pages/Career";
 
 type NavItem = { to: string; label: string; icon: IconName; badge?: number; end?: boolean; desktopOnly?: boolean; mobileOnly?: boolean; match?: string[] };
@@ -42,15 +43,13 @@ function Shell() {
   const { pathname } = useLocation();
   if (!profile) return null;
   const items: NavItem[] = [
-    { to: "/", label: "Home", icon: "home", end: true, match: ["/chapter"] },
-    { to: "/review", label: "Review", icon: "review", badge: profile.dueCount },
-    { to: "/prep", label: "Prep", icon: "brief", match: ["/design", "/coding", "/mongo", "/behavioral", "/mock", "/companies", "/practical", "/applications", "/deepdive", "/whyus", "/estimation"] },
-    { to: "/java", label: "Java", icon: "code", badge: profile.javaDue },
-    { to: "/puzzles", label: "Puzzles", icon: "puzzle" },
-    { to: "/stats", label: "Stats", icon: "chart", desktopOnly: true, match: ["/report", "/readiness"] },
+    { to: "/", label: "Today", icon: "home", end: true, match: ["/review", "/commitment"], badge: profile.dueCount },
+    { to: "/practise", label: "Practise", icon: "code", match: ["/chapter", "/coding", "/practical", "/java", "/puzzles", "/estimation", "/mongo", "/prep"] },
+    { to: "/interview", label: "Interview", icon: "brief", match: ["/mock", "/behavioral", "/deepdive", "/design", "/whyus", "/companies", "/applications", "/readiness"] },
+    { to: "/progress", label: "Progress", icon: "chart", match: ["/stats", "/report", "/history", "/roadmap"] },
     { to: "/notes", label: "Notes", icon: "notes", desktopOnly: true },
     { to: "/search", label: "Search", icon: "search", desktopOnly: true },
-    { to: "/settings", label: "You", icon: "user", match: ["/notes", "/search", "/stats", "/report", "/readiness", "/history", "/commitment", "/progress"] },
+    { to: "/settings", label: "You", icon: "user", match: ["/notes", "/search"] },
   ];
   // Treat nested routes (e.g. /chapter/3) as part of a tab on the bottom bar.
   const isActive = (i: NavItem, mobile: boolean) =>
@@ -135,6 +134,8 @@ export function App() {
           <Route path="/commitment" element={<CommitmentPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/progress" element={<ProgressPage />} />
+          <Route path="/practise" element={<PractisePage />} />
+          <Route path="/interview" element={<InterviewPage />} />
           <Route path="/roadmap" element={<RoadmapPage />} />
           <Route path="/applications" element={<ApplicationsPage />} />
           <Route path="/deepdive" element={<DeepDivePage />} />

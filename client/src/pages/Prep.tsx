@@ -100,7 +100,7 @@ export function MockPage() {
   if (!overview) return <div className="center">Loading…</div>;
   if (!mock) return (
     <>
-      <Link to="/prep" className="back"><Icon name="back" />Prep</Link>
+      <Link to="/interview" className="back"><Icon name="back" />Interview</Link>
       <h2>Mock interview</h2>
       <p className="lede">Four questions, timed like the real thing: a concept, a systems puzzle, a design section and a behavioural question. Each answer is reviewed; you get one scorecard at the end.</p>
       <section className="panel">

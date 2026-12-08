@@ -18,7 +18,7 @@ export function DesignList() {
   const list = data.filter((d) => d.type === type).filter((d) => !company || d.company === company || (company === "general" && !d.company));
   return (
     <>
-      <Link to="/prep" className="back"><Icon name="back" />Prep</Link>
+      <Link to="/interview" className="back"><Icon name="back" />Interview</Link>
       <h2>Design</h2>
       <p className="lede">Work through a design section by section, the way an interviewer runs it. Each section is reviewed against what a strong senior answer covers; 7/10 passes.</p>
       <div className="seg">

@@ -9,6 +9,8 @@ import { getPuzzle } from "./puzzles.js";
 import { nextInterview } from "./career.js";
 import { codingDue } from "./prep.js";
 import { chapterLocks } from "./study.js";
+import { proficiency } from "./proficiency.js";
+import { allItems } from "./practise.js";
 
 /* ============================================================
    Interview date, daily plan, readiness history, mock interviews.
@@ -86,7 +88,6 @@ function todayCounts(u: number) {
 const AREA_CHAPTERS: Record<string, number[]> = {
   fundamentals: [19, 20, 21, 22], consistency: [7, 9, 17], replication: [5, 14], sharding: [6, 15], distributed: [8, 10, 11, 12], storage: [3, 16], modeling: [1, 2, 4, 18], mongodb: [13],
 };
-const AREA_TRACK: Record<string, string> = { concurrency: "concurrency", resilience: "resilience" };
 
 export function buildPlan(u: number) {
   const user = db.prepare("SELECT interview_date FROM users WHERE id = ?").get(u) as { interview_date: string | null };
@@ -129,25 +130,31 @@ export function buildPlan(u: number) {
     add(`unlock-${current.id}`, `Ch ${current.id}: ${current.title}`, `${byCh.get(current.id) ?? 0}% → 80%${nextLocked ? ` unlocks Ch ${nextLocked.id}` : ""}`, `/chapter/${current.id}`, t.quiz([current.id]), 10);
     chapterTasks.add(current.id);
   }
-  const AREA_PUZZLE_FALLBACK: Record<string, string> = { consistency: "distributed", replication: "distributed", sharding: "distributed", distributed: "distributed" };
-  const ranked = [...r.areas].sort((x, y) => x.score * (2 - x.weight) - y.score * (2 - y.weight));
+  // Focus: the skills that most need work, chosen from real evidence (proficiency levels),
+  // weighted by how far each competency is behind your target study split, with prerequisites respected
+  // and competencies interleaved so a day is never three of the same thing.
+  void open; void chapterTasks;
+  const prof = proficiency(u);
+  const levelOf = new Map(prof.skills.map((x) => [x.id, x.independent.level]));
+  const deficit = new Map(prof.allocation.rows.map((x) => [x.id, x.target - x.actual]));
+  const evToday = new Map((db.prepare("SELECT skill_id, COUNT(*) n FROM evidence WHERE user_id = ? AND at >= ? GROUP BY skill_id").all(u, new Date(localDay() + "T00:00:00").getTime()) as { skill_id: string; n: number }[]).map((x) => [x.skill_id, x.n]));
+  const items = allItems(u);
+  const candidates = prof.skills
+    .filter((x) => x.hasContent && x.independent.level < 6)
+    .filter((x) => x.prereqs.every((pr) => (levelOf.get(pr) ?? 0) >= 1 || !prof.skills.find((y) => y.id === pr)?.hasContent))
+    .map((x) => ({ x, score: (6 - x.independent.level) + Math.max(0, deficit.get(x.competency) ?? 0) / 8 + (x.independent.reassessDue ? 2 : 0) + (x.independent.evidence > 0 ? 0.5 : 0) }))
+    .sort((a, b) => b.score - a.score);
+  const usedComp = new Set<string>(), usedTo = new Set(tasks.map((x) => x.to));
   let added = 0;
-  for (const a of ranked) {
+  for (const { x } of candidates) {
     if (added >= nFocus) break;
-    const f = { id: a.id, label: a.label, score: a.score };
-    const before = tasks.length;
-    if (f.id === "design") add("design", "System design practice", `${f.label} · ${f.score}/100`, "/design", t.design, intensity === "steady" ? 1 : 2);
-    else if (f.id === "coding") add("coding", "Solve a coding problem", `${f.label} · ${f.score}/100`, "/coding", t.coding, 1);
-    else if (f.id === "behavioral") add("behavioral", "Review a behavioural story", `${f.label} · ${f.score}/100`, "/behavioral", t.story, 1);
-    else if (f.id === "java") add("java", "Fix Java bugs", `${f.label} · ${f.score}/100`, "/java/play", t.java, 5);
-    else if (f.id === "mongodb" && content.mongo.length) add("mongo", "Hands-on MongoDB queries", `${f.label} · ${f.score}/100`, "/mongo", t.mongo, 2);
-    else if (AREA_TRACK[f.id]) add(`pz-${f.id}`, `Solve ${f.label.toLowerCase()} puzzles`, `${f.score}/100`, `/puzzles/play?track=${AREA_TRACK[f.id]}`, t.puzzles(AREA_TRACK[f.id]), 2);
-    else if (AREA_CHAPTERS[f.id]) {
-      const avail = open(AREA_CHAPTERS[f.id]).filter((c) => !chapterTasks.has(c));
-      if (avail.length) { add(`quiz-${f.id}`, `Study ${f.label.toLowerCase()}`, `${f.score}/100 · Ch ${avail[0]}`, `/chapter/${avail[0]}`, t.quiz(avail), 10); avail.forEach((c) => chapterTasks.add(c)); }
-      else if (AREA_PUZZLE_FALLBACK[f.id] && !tasks.some((x) => x.id === "pz-fallback")) add("pz-fallback", `Practise ${f.label.toLowerCase()} with puzzles`, `${f.score}/100 · chapters still locked`, `/puzzles/play?track=${AREA_PUZZLE_FALLBACK[f.id]}`, t.puzzles(AREA_PUZZLE_FALLBACK[f.id]), 2);
-    }
-    if (tasks.length > before) added++;
+    if (usedComp.has(x.competency)) continue;
+    // Below level 3 you need to apply it: prefer deep exercises; otherwise quick revision is fine.
+    const pool = items.filter((i) => i.skills.includes(x.id) && !i.done && !usedTo.has(i.to));
+    const pick = (x.independent.level >= 1 ? pool.find((i) => i.mode === "deep") : undefined) ?? pool.find((i) => i.mode === "quick") ?? pool[0];
+    if (!pick) continue;
+    add(`skill-${x.id}`, x.name, `Level ${x.independent.level} · ${pick.title}`, pick.to, evToday.get(x.id) ?? 0, 1);
+    usedComp.add(x.competency); usedTo.add(pick.to); added++;
   }
   const lastMock = (db.prepare("SELECT MAX(finished_at) t FROM mock_sessions WHERE user_id = ?").get(u) as { t: number | null }).t;
   const mockEvery = intensity === "final" ? 2 : intensity === "push" ? 4 : 7;

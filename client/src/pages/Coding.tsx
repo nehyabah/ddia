@@ -25,9 +25,9 @@ export function CodingList() {
   const solved = data.filter((d) => d.solved).length;
   return (
     <>
-      <Link to="/prep" className="back"><Icon name="back" />Prep</Link>
+      <Link to="/practise" className="back"><Icon name="back" />Practise</Link>
       <h2>Coding</h2>
-      <p className="lede">Write a real solution. JavaScript runs against the test cases right here; Java is reviewed like an interviewer would. {solved}/{data.length} solved.</p>
+      <p className="lede">Write a real solution. TypeScript or JavaScript runs against the test cases right here; Java is reviewed like an interviewer would. {solved}/{data.length} solved.</p>
       {due.length > 0 && (<>
         <h3 className="section-h">Due for review <span className="small muted">re-solve from memory</span></h3>
         <div className="list" style={{ marginBottom: 14 }}>
@@ -100,7 +100,7 @@ export function CodingPlay() {
       <section className="panel"><Prose text={data.prompt} /></section>
 
       {data.javaOnly ? <p className="small muted">Java only: write it, then get a code review focused on correctness under concurrency.</p> : <div className="seg" role="tablist">
-        <button role="tab" aria-selected={lang === "js"} className={lang === "js" ? "on" : ""} onClick={() => setLang("js")}>JavaScript · runs tests</button>
+        <button role="tab" aria-selected={lang === "js"} className={lang === "js" ? "on" : ""} onClick={() => setLang("js")}>TypeScript / JS · runs tests</button>
         <button role="tab" aria-selected={lang === "java"} className={lang === "java" ? "on" : ""} onClick={() => setLang("java")}>Java · reviewed</button>
       </div>}
       <Editor value={code[lang]} onChange={(v) => setCode({ ...code, [lang]: v })} rows={16} />

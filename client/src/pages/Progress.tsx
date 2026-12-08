@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useLoad, useProfile } from "../state";
 import { Icon } from "../components/ui";
+import { Achievements } from "./Home";
 
 type LevelInfo = { level: number; peak: number; why: string; confidence: "none" | "low" | "medium" | "high"; evidence: number; lastAt: number | null; recallAccuracy: number | null; reassessAt: number | null; reassessDue: boolean; next: string };
 type SkillP = { id: string; name: string; competency: string; prereqs: string[]; hasContent: boolean; independent: LevelInfo; ai: LevelInfo };
@@ -56,8 +57,7 @@ export function ProgressPage() {
 
   return (
     <>
-      <Link to="/" className="back"><Icon name="back" />Home</Link>
-      <h2>Engineering progress</h2>
+      <h2>Progress</h2>
       <p className="lede">Levels come only from what you’ve actually done. Reading and flashcards show recognition (level 1); higher levels need explaining, solving on your own, performing under time pressure and defending decisions.</p>
 
       <section className="panel radarbox">
@@ -147,6 +147,12 @@ export function ProgressPage() {
         {data.interviews.length === 0 ? <p className="small muted" style={{ margin: 0 }}>No mock interviews yet. <Link to="/mock">Take one</Link> to start a trend.</p> : <Spark points={data.interviews.map((i) => i.score)} max={100} labels={data.interviews.map((i) => i.day)} />}
       </section>
 
+      <div className="morelinks" style={{ marginTop: 18 }}>
+        <Link to="/roadmap" className="listrow"><span className="lr-t"><b>Six-month roadmap</b><small>Monthly focus and milestones</small></span><Icon name="arrow" /></Link>
+        <Link to="/history" className="listrow"><span className="lr-t"><b>History</b><small>Every reviewed answer</small></span><Icon name="arrow" /></Link>
+        <Link to="/stats" className="listrow"><span className="lr-t"><b>Activity & weekly report</b><small>Time, XP, streaks</small></span><Icon name="arrow" /></Link>
+      </div>
+
       <h3 className="section-h">Readiness forecast</h3>
       <section className="panel">
         {!data.forecast.ready ? (
@@ -159,6 +165,7 @@ export function ProgressPage() {
         )}
         {data.forecast.history.length > 1 && <Spark points={data.forecast.history.map((h) => h.avg)} max={6} labels={data.forecast.history.map((h) => h.day)} />}
       </section>
+      <Achievements />
     </>
   );
 }

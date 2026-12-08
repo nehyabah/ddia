@@ -102,7 +102,7 @@ export function ApplicationsPage() {
   const closed = data.apps.filter((a) => ["rejected", "withdrawn"].includes(a.stage));
   return (
     <>
-      <Link to="/prep" className="back"><Icon name="back" />Prep</Link>
+      <Link to="/interview" className="back"><Icon name="back" />Interview</Link>
       <h2>Applications</h2>
       <p className="lede">Track roles, referrals and every interview round. Your next round sets the countdown on your plan and roadmap.</p>
       {data.next && <div className="panel nextround"><span className="eyebrow">Next interview</span><b>{data.next.company} · {data.next.kind}</b><small className="muted">{new Date(data.next.at + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</small></div>}
@@ -217,7 +217,7 @@ export function DeepDivePage() {
   const current = open ?? data.sections.find((s) => (s.best ?? 0) < 7)?.key ?? data.sections[0]?.key;
   return (
     <>
-      <Link to="/prep" className="back"><Icon name="back" />Prep</Link>
+      <Link to="/interview" className="back"><Icon name="back" />Interview</Link>
       <h2>Project deep dive</h2>
       <p className="lede">Stripe and MongoDB commonly spend a whole round on one project you built. Write up your strongest one section by section, get each part reviewed, then practise the probing questions.</p>
       <div className="segbar" style={{ marginBottom: 12 }}>{data.sections.map((s) => <i key={s.key} className={(s.best ?? 0) >= 7 ? "ok" : s.best != null ? "part" : ""} title={s.title} />)}</div>
@@ -281,7 +281,7 @@ export function WhyUsPage() {
   const groups = [...new Set(c.askThem.map((q) => q.group))];
   return (
     <>
-      <Link to="/prep" className="back"><Icon name="back" />Prep</Link>
+      <Link to="/interview" className="back"><Icon name="back" />Interview</Link>
       <h2>Why us &amp; questions to ask</h2>
       <p className="lede">Two moments that decide a lot: “why do you want to work here?” and “do you have any questions for us?”. Prepare both for each company.</p>
       <div className="seg">{data.map((x) => <button key={x.id} className={c.id === x.id ? "on" : ""} onClick={() => setCo(x.id)}>{x.name}{x.best != null ? ` · ${x.best}/10` : ""}</button>)}</div>
@@ -314,7 +314,7 @@ export function EstimationList() {
   const topics = [...new Set(data.drills.map((d) => d.topic))];
   return (
     <>
-      <Link to="/prep" className="back"><Icon name="back" />Prep</Link>
+      <Link to="/practise" className="back"><Icon name="back" />Practise</Link>
       <h2>Estimation drills</h2>
       <p className="lede">Back-of-envelope maths for system design. Get within the allowed range of the reference answer; the worked solution shows the steps. {data.drills.filter((d) => d.solved).length}/{data.drills.length} solved.</p>
       <div className="seg"><button className={tab === "drills" ? "on" : ""} onClick={() => setTab("drills")}>Drills</button><button className={tab === "ref" ? "on" : ""} onClick={() => setTab("ref")}>Numbers to know</button></div>

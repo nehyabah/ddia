@@ -85,6 +85,7 @@ export function Settings() {
         <Link to="/readiness" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="trophy" /></span><span className="tx"><h4>Readiness</h4><p style={{ margin: 0 }}>By area and company</p></span><span className="go"><Icon name="arrow" /></span></Link>
       </div>
 
+      <LearningSetup />
       <InterviewSettings />
       <EmailSettings />
 
@@ -247,5 +248,31 @@ function VoiceSettings() {
         </label>
       )}
     </div>
+  );
+}
+
+function LearningSetup() {
+  const { toast } = useProfile();
+  const [p, setP] = useState<{ track: string; weeklyHours: number; lang: string; tracks: { id: string; name: string }[]; packs: string[] } | null>(null);
+  useEffect(() => { api.get<typeof p>("/me/prefs").then(setP).catch(() => {}); }, []);
+  if (!p) return null;
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    try { await api.put("/me/prefs", { track: p!.track, weeklyHours: p!.weeklyHours, lang: p!.lang }); toast("Saved"); } catch (err) { toast((err as Error).message); }
+  }
+  return (
+    <form className="panel" onSubmit={save}>
+      <h3>Learning setup</h3>
+      <label className="lbl" htmlFor="trk">Career track</label>
+      <select id="trk" className="field" value={p.track} onChange={(e) => setP({ ...p, track: e.target.value })}>{p.tracks.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+      <label className="lbl" htmlFor="wh">Study hours per week</label>
+      <input id="wh" className="field" type="number" min={1} max={60} value={p.weeklyHours} onChange={(e) => setP({ ...p, weeklyHours: Number(e.target.value) })} style={{ maxWidth: 120 }} />
+      <label className="lbl" htmlFor="lng">Main language</label>
+      <select id="lng" className="field" value={p.lang} onChange={(e) => setP({ ...p, lang: e.target.value })}>
+        <option value="ts">TypeScript (recommended)</option><option value="js">JavaScript</option><option value="java">Java</option>
+      </select>
+      <p className="small muted">Your target study split by competency is on <Link to="/progress">Progress</Link>. Company packs: {p.packs.length ? p.packs.join(", ") : "none"} · <Link to="/companies">change</Link>.</p>
+      <button className="primary">Save</button>
+    </form>
   );
 }

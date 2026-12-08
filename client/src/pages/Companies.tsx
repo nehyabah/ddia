@@ -65,7 +65,7 @@ export function CompaniesPage() {
   }
   return (
     <>
-      <Link to="/prep" className="back"><Icon name="back" />Prep</Link>
+      <Link to="/interview" className="back"><Icon name="back" />Interview</Link>
       <h2>Companies</h2>
       <p className="lede">Pick the companies you’re interviewing with. Your readiness score and daily plan weight each area by what those companies emphasise.</p>
       <div className="list">

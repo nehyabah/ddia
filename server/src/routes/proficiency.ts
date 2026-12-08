@@ -193,8 +193,11 @@ export function proficiency(u: number) {
   const byKey = new Map<string, Row[]>();
   for (const r of rows) { const k = `${r.skill_id}|${r.mode}`; (byKey.get(k) ?? byKey.set(k, []).get(k)!).push(r); }
   const contentSkills = skillsWithContent();
+  const recallSkills = new Set(Object.values(CHAPTER_SKILLS).flat());
   const skills = SKILLS.map((s) => {
     const ind = levelFor(byKey.get(`${s.id}|independent`) ?? [], now);
+    // Skills with no recall questions start by doing, not by quizzing.
+    if (ind.level === 0 && !recallSkills.has(s.id)) ind.next = "Solve one of its exercises (hints are fine) to get started.";
     const ai = levelFor(byKey.get(`${s.id}|ai`) ?? [], now);
     return { id: s.id, name: s.name, competency: s.competency, prereqs: s.prereqs ?? [], hasContent: contentSkills.has(s.id), independent: ind, ai };
   });

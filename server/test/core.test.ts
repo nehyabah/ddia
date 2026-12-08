@@ -300,3 +300,19 @@ test("taxonomy: every content item maps to known skills", async () => {
   for (const p of content.coding) known(codingSkills(p as never), `coding ${p.id}`);
   for (const p of content.design) known(designSkills(p.type), `design ${p.id}`);
 });
+
+test("practise: company packs are opt-in; plan picks skill tasks you can open", async () => {
+  const { allItems } = await import("../src/routes/practise.js");
+  const u = newUser("packs");
+  const has = (pred: (i: { kind: string; title: string }) => boolean) => allItems(u).some(pred);
+  assert.ok(!has((i) => i.kind === "mongo"), "MongoDB lab hidden by default");
+  assert.ok(!has((i) => i.kind === "chapter" && /^DB/.test(i.title)), "MongoDB track hidden by default");
+  assert.ok(has((i) => i.kind === "coding") && has((i) => i.kind === "chapter"), "core content present");
+  db.prepare("UPDATE users SET target_companies = ? WHERE id = ?").run(JSON.stringify(["mongodb"]), u);
+  assert.ok(has((i) => i.kind === "mongo"), "MongoDB pack switched on");
+  const p = buildPlan(u);
+  const skillTasks = p.tasks.filter((t) => t.id.startsWith("skill-"));
+  assert.ok(skillTasks.length >= 2, `skill tasks: ${p.tasks.map((t) => t.id).join(",")}`);
+  const locks = chapterLocks(u);
+  for (const t of p.tasks) { const m = /^\/chapter\/(\d+)/.exec(t.to); assert.ok(!m || !locks.get(Number(m[1]))?.locked, t.to); }
+});

@@ -1,9 +1,8 @@
 import { Link, useNavigate } from "react-router-dom";
-import { api, type ChapterSummary, type JavaOverview } from "../api";
+import { api, type ChapterSummary } from "../api";
 import { useLoad, useProfile } from "../state";
 import { Icon, type IconName } from "../components/ui";
 import { Pic } from "../components/Art";
-import { ReadinessCard } from "./Readiness";
 import { HomePlan } from "./Prep";
 import { CommitCard } from "./Commitment";
 import { WarmUp, Welcome } from "./Momentum";
@@ -16,38 +15,55 @@ const BADGE_ICON: Record<string, IconName> = {
   bughunter: "bug", eagle: "search", javaexpert: "code",
 };
 
-
+/** Today: what to do now. Everything else lives in Practise, Interview and Progress. */
 export function Home() {
   const nav = useNavigate();
   const { profile } = useProfile();
   const { data: chapters, error } = useLoad(() => api.get<ChapterSummary[]>("/chapters"), []);
-  const { data: java } = useLoad(() => api.get<JavaOverview>("/java"), []);
-
   if (error) return <p className="err">{error}</p>;
   if (!chapters || !profile) return <div className="center">Loading…</div>;
 
-  const book = chapters.filter((c) => !c.tag);
-  const extra = chapters.filter((c) => c.tag);
-  const next = chapters.find((c) => c.mastery < 80 && !c.locked);
-  const ddiaPct = Math.round(chapters.reduce((a, c) => a + c.mastery, 0) / chapters.length);
-  const javaTotal = java ? java.levels.reduce((a, l) => a + l.count, 0) : 0;
-  const javaPct = java && javaTotal ? Math.round(java.levels.reduce((a, l) => a + l.mastery * l.count, 0) / javaTotal) : 0;
-
+  const next = chapters.find((c) => !c.tag && c.mastery < 80 && !c.locked);
   // One obvious next step: reviews first, then the next unread/unhealthy chapter.
   const cta = profile.dueCount > 0
     ? { label: `Review ${profile.dueCount} due`, to: "/review", sub: "Spaced repetition works best when you review on time." }
     : profile.javaDue > 0
-      ? { label: `Fix ${profile.javaDue} Java ${profile.javaDue === 1 ? "bug" : "bugs"}`, to: "/java/play?mode=review", sub: "Some bugs you missed are back for another look." }
+      ? { label: `Fix ${profile.javaDue} ${profile.javaDue === 1 ? "bug" : "bugs"} you missed`, to: "/java/play?mode=review", sub: "Bugs you got wrong are back for another look." }
       : next
-        ? { label: next.cardsSeen < next.cardCount ? `Read ${next.tag ?? `Ch ${next.id}`}` : `Quiz ${next.tag ?? `Ch ${next.id}`}`,
+        ? { label: next.cardsSeen < next.cardCount ? `Read Ch ${next.id}` : `Quiz Ch ${next.id}`,
             to: `/chapter/${next.id}${next.cardsSeen < next.cardCount ? "/learn" : "/quiz"}`, sub: `Up next: ${next.title}` }
-        : { label: "Hunt Java bugs", to: "/java/play", sub: "Every chapter is healthy. Time to sharpen your debugging." };
+        : { label: "Practise", to: "/practise", sub: "Every chapter is healthy. Pick a skill to push to the next level." };
 
+  return (
+    <>
+      <Welcome cta={cta} onGo={(to) => nav(to)} />
+      <HomePlan />
+      <WarmUp />
+      <div className="tiles">
+        <div className="tile-stat"><span className="ic3"><Pic name="fire" plain /></span><span><div className="v">{profile.streak}</div><div className="l">day streak</div></span></div>
+        <Link to="/stats" className="tile-stat"><span className="ic3"><Pic name="flash" plain /></span><span><div className="v">Lv {profile.level}</div><div className="l">{profile.need - profile.into} XP to next</div></span></Link>
+        <Link to="/review" className="tile-stat"><span className="ic3"><Pic name="calender" plain /></span><span><div className="v">{profile.dueCount}</div><div className="l">reviews due</div></span></Link>
+        <Link to="/java/play?mode=review" className="tile-stat"><span className="ic3"><Pic name="computer" plain /></span><span><div className="v">{profile.javaDue}</div><div className="l">bugs to redo</div></span></Link>
+      </div>
+      <CommitCard />
+      <CompetencyCard />
+      <RoadmapCard />
+    </>
+  );
+}
+
+/** The reading library: book, databases, networking, OS. Company tracks appear only when their pack is on. */
+export function Library() {
+  const nav = useNavigate();
+  const { data: chapters } = useLoad(() => api.get<ChapterSummary[]>("/chapters"), []);
+  const { data: packs } = useLoad(() => api.get<{ targets: string[] }>("/me/companies"), []);
+  if (!chapters || !packs) return null;
+  const book = chapters.filter((c) => !c.tag);
+  const extra = chapters.filter((c) => c.tag);
+  const groups: [string, string][] = [["NET", "Networking"], ["OS", "Operating systems"], ...(packs.targets.includes("mongodb") ? [["DB", "MongoDB pack"] as [string, string]] : [])];
 
   const node = (c: ChapterSummary) => {
     const cls = c.mastery >= 80 ? "up" : c.mastery > 0 ? "warn" : "";
-    const label = c.mastery === 0 ? (c.cardsSeen ? `${c.cardsSeen}/${c.cardCount} cards read` : "Not started")
-      : c.mastery >= 80 ? "Healthy" : "In progress";
     return (
       <button key={c.id} className={`node ${c.mastery >= 80 ? "done" : ""} ${c.locked ? "locked" : ""}`} disabled={c.locked}
         title={c.locked ? `Reach ${c.unlockAt}% on ${c.unlockAfter} to unlock` : undefined} onClick={() => nav(`/chapter/${c.id}`)}>
@@ -59,7 +75,7 @@ export function Home() {
         <span className="ttl">{c.title}</span>
         {c.locked
           ? <span className="health"><Icon name="lock" size={12} />Reach {c.unlockAt}% on {c.unlockAfter}</span>
-          : <span className={`nprog ${cls}`} title={label}><span className="nbar"><i style={{ width: `${c.mastery}%` }} /></span><span className="npct">{c.mastery}%</span></span>}
+          : <span className={`nprog ${cls}`}><span className="nbar"><i style={{ width: `${c.mastery}%` }} /></span><span className="npct">{c.mastery}%</span></span>}
         {(c.cardsSeen === c.cardCount || c.mastery >= 80 || c.bossWon) && (
           <span className="donechips">
             {c.cardsSeen === c.cardCount && <span><Icon name="check" size={11} />Read</span>}
@@ -70,47 +86,11 @@ export function Home() {
       </button>
     );
   };
-
   return (
     <>
-      <Welcome cta={cta} onGo={(to) => nav(to)} />
-
-      <div className="tiles">
-        <div className="tile-stat"><span className="ic3"><Pic name="fire" plain /></span><span><div className="v">{profile.streak}</div><div className="l">day streak</div></span></div>
-        <Link to="/stats" className="tile-stat"><span className="ic3"><Pic name="flash" plain /></span><span><div className="v">Lv {profile.level}</div><div className="l">{profile.need - profile.into} XP to next</div></span></Link>
-        <Link to="/review" className="tile-stat"><span className="ic3"><Pic name="calender" plain /></span><span><div className="v">{profile.dueCount}</div><div className="l">DDIA due</div></span></Link>
-        <Link to="/java" className="tile-stat"><span className="ic3"><Pic name="computer" plain /></span><span><div className="v">{profile.javaDue}</div><div className="l">Java due</div></span></Link>
-      </div>
-
-      <CompetencyCard />
-      <RoadmapCard />
-      <WarmUp />
-      <CommitCard />
-      <HomePlan />
-      <ReadinessCard />
-
-      <h3 className="section-h">Tracks</h3>
-      <div className="tracks">
-        <a className="trackcard" href="#chapters">
-          <span className="tc-art"><Pic name="file-text" plain /></span>
-          <span className="tx"><h4>Designing Data‑Intensive Apps</h4><p>{chapters.length} chapters · {ddiaPct}% mastered</p><span className="bar" style={{ display: "block" }}><i style={{ width: `${ddiaPct}%` }} /></span></span>
-          <span className="go"><Icon name="arrow" /></span>
-        </a>
-        <Link className="trackcard" to="/puzzles">
-          <span className="tc-art"><Pic name="bulb" plain /></span>
-          <span className="tx"><h4>Systems puzzles</h4><p>Concurrency · rate limits &amp; retries · distributed</p></span>
-          <span className="go"><Icon name="arrow" /></span>
-        </Link>
-        <Link className="trackcard" to="/java">
-          <span className="tc-art"><Pic name="computer" plain /></span>
-          <span className="tx"><h4>Java debugging</h4><p>{javaTotal || "…"} challenges · {javaPct}% mastered</p><span className="bar" style={{ display: "block" }}><i style={{ width: `${javaPct}%`, background: "var(--grad-warm)" }} /></span></span>
-          <span className="go"><Icon name="arrow" /></span>
-        </Link>
-      </div>
-
-      <h3 className="section-h" id="chapters">The book <span className="small muted">{book.filter((c) => c.mastery >= 80).length}/{book.length} healthy</span></h3>
+      <h3 className="section-h" id="chapters">Designing Data-Intensive Applications <span className="small muted">{book.filter((c) => c.mastery >= 80).length}/{book.length} healthy</span></h3>
       <div className="cluster">{book.map(node)}</div>
-      {([["DB", "MongoDB interview track"], ["NET", "Networking"], ["OS", "Operating systems"]] as const).map(([pre, label]) => {
+      {groups.map(([pre, label]) => {
         const group = extra.filter((c) => (c.tag ?? "").replace(/\d+$/, "") === pre);
         if (!group.length) return null;
         return (
@@ -120,7 +100,15 @@ export function Home() {
           </div>
         );
       })}
+    </>
+  );
+}
 
+export function Achievements() {
+  const { profile } = useProfile();
+  if (!profile) return null;
+  return (
+    <>
       <h3 className="section-h">Achievements <span className="small muted">{profile.badges.filter((b) => b.earned).length}/{profile.badges.length}</span></h3>
       <div className="badges">
         {profile.badges.map((b) => (

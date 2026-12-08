@@ -24,7 +24,7 @@ export function PracticalList() {
   if (!data) return <div className="center">Loading…</div>;
   return (
     <>
-      <Link to="/prep" className="back"><Icon name="back" />Prep</Link>
+      <Link to="/practise" className="back"><Icon name="back" />Practise</Link>
       <h2>Practical rounds</h2>
       <p className="lede">Modelled on the hands-on rounds Stripe is commonly reported to run. Everything runs in your browser.</p>
       {(["bugsquash", "integration"] as const).map((k) => (

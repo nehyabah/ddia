@@ -18,7 +18,7 @@ export function MongoList() {
   const topics = [...new Set(data.map((e) => e.topic))];
   return (
     <>
-      <Link to="/prep" className="back"><Icon name="back" />Prep</Link>
+      <Link to="/practise" className="back"><Icon name="back" />Practise</Link>
       <h2>MongoDB lab</h2>
       <p className="lede">Write real queries and aggregation pipelines. They run against sample collections in your browser and are checked against the expected result. {data.filter((e) => e.solved).length}/{data.length} solved.</p>
       {topics.map((t) => (

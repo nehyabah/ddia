@@ -28,7 +28,7 @@ export function BehavioralPage() {
 
   return (
     <>
-      <Link to="/prep" className="back"><Icon name="back" />Prep</Link>
+      <Link to="/interview" className="back"><Icon name="back" />Interview</Link>
       <h2>Behavioural</h2>
       <p className="lede">Build 6–8 strong STAR stories, then map them to the questions they answer and get each one reviewed.</p>
       <div className="themegrid">

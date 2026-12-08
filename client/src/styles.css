@@ -1281,3 +1281,18 @@ h1,h2,h3,h4,b,strong,.hero h2,.node .num,.tile-stat .v,.s2-num,.welcome h1,.mx-s
 .allocform{display:grid;gap:6px;margin-top:8px}
 .allocform label{display:grid;grid-template-columns:1fr 90px;align-items:center;gap:8px;font-size:.86rem}
 .allocform .field{margin:0}
+
+/* ===================== practise / interview ===================== */
+.quickgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 14px}
+.qg{display:grid;justify-items:center;gap:4px;padding:12px 6px;border-radius:16px;text-decoration:none;color:inherit;text-align:center;font-size:.82rem;
+  background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-edge),var(--shadow-sm)}
+.qg:active{transform:scale(.97);opacity:.85}
+.qg .pt-ic{width:38px;height:38px;margin:0}
+.comp .section-h{margin-top:18px}
+.panel.skillrow{padding:0;overflow:hidden}
+.exrow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:9px 2px;border-top:1px solid var(--glass-line);text-decoration:none;color:var(--ink);font-size:.88rem}
+.exrow:first-child{border-top:0}
+.exrow.done .ex-t{color:var(--muted)}
+.ex-k{font-size:.66rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--accent);background:var(--accentSoft);padding:2px 7px;border-radius:6px;white-space:nowrap}
+.ex-t small{color:var(--muted)}
+.exrow>svg{color:var(--muted)}
