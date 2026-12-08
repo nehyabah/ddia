@@ -440,3 +440,24 @@ test("AI-assisted attempts are scored on the AI track, never as independent", as
   assert.equal(mode("code-25"), "independent");
   assert.equal(mode("code-26"), "ai");
 });
+
+test("content: every repository challenge is solved by its reference and not by the starting code", async () => {
+  const { repos, loadRepos } = await import("../src/routes/repos.js");
+  const { transform } = await import("sucrase");
+  loadRepos();
+  assert.ok(repos.length >= 8, `repos: ${repos.length}`);
+  const canon = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+  const passed = async (files: { code: string }[], tests: { call: string; expected: unknown }[]) => {
+    const code = transform(files.map((f) => f.code).join("\n\n"), { transforms: ["typescript"], disableESTransforms: true }).code;
+    let ok = 0;
+    for (const t of tests) { try { let g = new Function(`${code}\nreturn (${t.call});`)(); if (g && typeof g.then === "function") g = await Promise.race([g, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3000))]); if (canon(g) === canon(t.expected)) ok++; } catch { /* fail */ } }
+    return ok;
+  };
+  for (const r of repos) {
+    // Reference solutions may list only changed files; they replace originals by path.
+    const merged = r.files.map((f) => r.solutionFiles.find((s) => s.path === f.path) ?? f).concat(r.solutionFiles.filter((s) => !r.files.some((f) => f.path === s.path)));
+    const all = [...r.visibleTests, ...r.hiddenTests];
+    assert.equal(await passed(merged, all), all.length, `${r.id}: reference passes everything`);
+  }
+  await new Promise((res) => setTimeout(res, 300));
+});
