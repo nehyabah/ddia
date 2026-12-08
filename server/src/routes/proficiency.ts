@@ -6,6 +6,7 @@ import { CHAPTER_SKILLS, COMPETENCIES, KIND_SKILLS, SKILL, SKILLS, codingSkills,
 import { content, practical } from "./prep.js";
 import { ladder, ladderSkills, prSkills, prs } from "./debugging.js";
 import { repoSkills, repos } from "./repos.js";
+import { ai as aiContent, aiModeItems } from "./aipath.js";
 
 /* ============================================================
    Evidence ledger + competency proficiency (levels 0-6).
@@ -56,7 +57,7 @@ type Kind = "recall" | "explain" | "scaffold" | "apply" | "solo" | "pressure" | 
 type Ev = { source: string; skills: string[]; kind: Kind; item: string; score: number; at: number; unseen?: boolean; mode?: "independent" | "ai" };
 
 const ins = db.prepare(`INSERT INTO evidence (user_id, source, skill_id, mode, kind, item, score, unseen, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  ON CONFLICT(user_id, source, skill_id) DO UPDATE SET kind = excluded.kind, score = excluded.score, unseen = excluded.unseen, at = excluded.at`);
+  ON CONFLICT(user_id, source, skill_id) DO UPDATE SET mode = excluded.mode, kind = excluded.kind, score = excluded.score, unseen = excluded.unseen, at = excluded.at`);
 function put(u: number, e: Ev) {
   for (const s of new Set(e.skills)) if (SKILL.has(s)) ins.run(u, e.source, s, e.mode ?? "independent", e.kind, e.item, Math.max(0, Math.min(1, e.score)), e.unseen ? 1 : 0, e.at);
 }
@@ -68,6 +69,8 @@ const maxSrc = (u: number, prefix: string) => {
 
 /** Pull any new activity into the evidence ledger. Idempotent; safe to call on every request. */
 export function ingest(u: number) {
+  const aiItems = aiModeItems(u);
+  const modeOf = (kind: string, id: string) => (aiItems.has(`${kind}:${id}`) ? "ai" as const : "independent" as const);
   db.exec("BEGIN");
   try {
     // Quiz / review / warm-up answers: recognition.
@@ -87,9 +90,9 @@ export function ingest(u: number) {
     for (const r of safeAll<{ id: number; kind: string; ref_id: string; score: number; created_at: number }>(
       "SELECT id, kind, ref_id, score, created_at FROM ai_grades WHERE user_id = ? AND id > ?", u, maxSrc(u, "g:"))) {
       const skills = gradeSkills(r.kind, r.ref_id);
-      const kind: Kind = r.kind === "followup" ? "defend" : inMock(r.created_at) ? "pressure" : r.kind === "coding" ? "solo" : "explain";
+      const kind: Kind = r.kind === "followup" ? "defend" : inMock(r.created_at) ? "pressure" : r.kind === "coding" ? "solo" : r.kind === "aiuse" ? "apply" : "explain";
       const extra = r.kind === "followup" ? ["comm.explain"] : [];
-      put(u, { source: `g:${r.id}`, skills: [...skills, ...extra], kind, item: `${r.kind}:${r.ref_id}`, score: r.score / 10, at: r.created_at });
+      put(u, { source: `g:${r.id}`, skills: [...skills, ...extra], kind, item: `${r.kind}:${r.ref_id}`, score: r.score / 10, at: r.created_at, mode: r.kind === "aiuse" ? "ai" : "independent" });
     }
 
     // State-based sources (one row per item, updated as it changes).
@@ -98,7 +101,7 @@ export function ingest(u: number) {
       const p = content.coding.find((x) => x.id === r.problem_id);
       if (!p) continue;
       const kind: Kind = r.solved ? (r.first_try ? "solo" : "apply") : "apply";
-      put(u, { source: `c:${r.problem_id}`, skills: codingSkills(p as never), kind, item: r.problem_id, score: r.solved ? 1 : (r.total ? r.best_passed / r.total : 0), unseen: !!r.first_try, at: r.updated_at });
+      put(u, { source: `c:${r.problem_id}`, skills: codingSkills(p as never), kind, item: r.problem_id, score: r.solved ? 1 : (r.total ? r.best_passed / r.total : 0), unseen: !!r.first_try, at: r.updated_at, mode: modeOf("coding", r.problem_id) });
     }
     // Coding re-solves from memory (spaced review): each successful review is independent, retained skill.
     for (const r of safeAll<{ problem_id: string; box: number; reps: number; updated_at: number }>("SELECT problem_id, box, reps, updated_at FROM coding_srs WHERE user_id = ? AND reps > 1", u)) {
@@ -110,7 +113,7 @@ export function ingest(u: number) {
       const p = practical.find((x) => x.id === r.item_id);
       if (!p) continue;
       put(u, { source: `p:${r.item_id}`, skills: practicalSkills(p.kind), kind: r.solved ? (r.attempts <= 3 ? "solo" : "apply") : "apply", item: r.item_id,
-        score: r.solved ? 1 : r.best_passed / Math.max(1, p.tests.length), unseen: r.solved === 1 && r.attempts === 1, at: r.updated_at });
+        score: r.solved ? 1 : r.best_passed / Math.max(1, p.tests.length), unseen: r.solved === 1 && r.attempts === 1, at: r.updated_at, mode: modeOf("practical", r.item_id) });
     }
     for (const r of safeAll<{ ex_id: string; attempts: number; solved: number; updated_at: number }>("SELECT ex_id, attempts, solved, updated_at FROM mongo_progress WHERE user_id = ?", u))
       put(u, { source: `m:${r.ex_id}`, skills: KIND_SKILLS.mongo, kind: r.solved && r.attempts <= 2 ? "solo" : "apply", item: r.ex_id, score: r.solved, unseen: r.solved === 1 && r.attempts === 1, at: r.updated_at });
@@ -127,7 +130,7 @@ export function ingest(u: number) {
       if (!l) continue;
       const kind: Kind = r.solved ? (r.hints === 0 && (r.solved_runs ?? 99) <= 2 ? "solo" : r.hints > 0 ? "scaffold" : "apply") : "apply";
       put(u, { source: `l:${r.item_id}`, skills: ladderSkills(l), kind, item: r.item_id, score: r.solved ? 1 : r.best_passed / Math.max(1, l.tests.length),
-        unseen: !!r.solved && r.hints === 0 && r.solved_runs === 1, at: r.updated_at });
+        unseen: !!r.solved && r.hints === 0 && r.solved_runs === 1, at: r.updated_at, mode: modeOf("ladder", r.item_id) });
     }
     // PR reviews: deterministic score; passing on the first attempt counts as independent.
     for (const r of safeAll<{ pr_id: string; attempts: number; best_score: number; passed: number; first_score: number | null; updated_at: number }>(
@@ -145,8 +148,17 @@ export function ingest(u: number) {
       if (!rp) continue;
       const total = rp.visibleTests.length + rp.hiddenTests.length;
       put(u, { source: `rp:${r.repo_id}`, skills: repoSkills(rp), kind: r.solved ? (r.solved_submits === 1 ? "solo" : "apply") : "apply", item: r.repo_id,
-        score: r.solved ? 1 : (r.best_visible + r.best_hidden) / Math.max(1, total), unseen: r.solved === 1 && r.solved_submits === 1, at: r.updated_at });
+        score: r.solved ? 1 : (r.best_visible + r.best_hidden) / Math.max(1, total), unseen: r.solved === 1 && r.solved_submits === 1, at: r.updated_at, mode: modeOf("repo", r.repo_id) });
     }
+    // Verify-the-AI-code: every planted defect exposed with tests, on the first check = independent.
+    for (const r of safeAll<{ ex_id: string; attempts: number; exposed: number; total: number; first_exposed: number | null; solved: number; updated_at: number }>(
+      "SELECT ex_id, attempts, exposed, total, first_exposed, solved, updated_at FROM verify_progress WHERE user_id = ?", u)) {
+      const firstTry = r.solved === 1 && (r.first_exposed ?? 0) === r.total;
+      put(u, { source: `v:${r.ex_id}`, skills: ["ai.verification", "test.design"], kind: r.solved ? (firstTry ? "solo" : "apply") : "apply", item: r.ex_id, score: r.total ? r.exposed / r.total : 0, unseen: firstTry, at: r.updated_at });
+    }
+    // Comparing competing AI implementations: a judgement call (recognition-level unless explained in a review).
+    for (const r of safeAll<{ ex_id: string; correct: number; updated_at: number }>("SELECT ex_id, correct, updated_at FROM compare_progress WHERE user_id = ?", u))
+      put(u, { source: `cmp:${r.ex_id}`, skills: ["ai.verification"], kind: "recall", item: r.ex_id, score: r.correct, at: r.updated_at });
     db.exec("COMMIT");
   } catch (e) { db.exec("ROLLBACK"); throw e; }
 }
@@ -159,6 +171,9 @@ function gradeSkills(kind: string, ref: string): string[] {
   if (kind === "design") { const p = content.design.find((x) => x.id === ref.split(":")[0]); return designSkills(p?.type); }
   if (kind === "coding") { const p = content.coding.find((x) => x.id === ref); return p ? codingSkills(p as never) : []; }
   if (kind === "followup") { const i = ref.indexOf(":"); return gradeSkills(ref.slice(0, i), ref.slice(i + 1)); }
+  if (kind === "aispec") return ["ai.context", "ai.agents"];
+  if (kind === "aicompare") return ["ai.verification", "comm.explain"];
+  if (kind === "aiuse") return ["ai.context", "ai.verification", "ai.agents"];
   if (kind === "repo") { const r = repos.find((x) => x.id === ref); return r ? [...repoSkills(r), "comm.explain"] : []; }
   if (kind === "ladder") { const l = ladder.find((x) => x.id === ref); return l ? ladderSkills(l) : []; }
   return KIND_SKILLS[kind] ?? [];
@@ -258,6 +273,8 @@ function skillsWithContent() {
   ladder.forEach((l) => ladderSkills(l).forEach((x) => s.add(x)));
   prs.forEach((p) => prSkills(p).forEach((x) => s.add(x)));
   repos.forEach((r) => repoSkills(r).forEach((x) => s.add(x)));
+  if (aiContent.verify.length) { s.add("ai.verification"); s.add("test.design"); }
+  if (aiContent.specs.length) { s.add("ai.context"); s.add("ai.agents"); }
   contentCache = s;
   return s;
 }

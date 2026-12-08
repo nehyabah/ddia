@@ -405,3 +405,38 @@ test("repository challenges: first-submit acceptance counts as independent work"
   assert.ok(ev("t-r2").every((e) => e.kind === "apply") && ev("t-r2").some((e) => e.skill_id === "practical.refactor"));
   repos.splice(repos.findIndex((r) => r.id === "t-r1"), 2);
 });
+
+test("content: verify-the-AI exercises — each defect is exposable and the AI code really is wrong", async () => {
+  const { ai, loadAiPath } = await import("../src/routes/aipath.js");
+  const { transform } = await import("sucrase");
+  loadAiPath();
+  assert.ok(ai.verify.length >= 10 && ai.specs.length >= 6 && ai.compares.length >= 6);
+  const canon = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+  const passes = async (files: { code: string }[], t: { call: string; expected: unknown }) => {
+    const code = transform(files.map((f) => f.code).join("\n\n"), { transforms: ["typescript"], disableESTransforms: true }).code;
+    try { let g = new Function(`${code}\nreturn (${t.call});`)(); if (g && typeof g.then === "function") g = await g; return canon(g) === canon(t.expected); } catch { return false; }
+  };
+  for (const v of ai.verify) {
+    for (const t of v.agentTests) assert.ok(await passes(v.aiFiles, t), `${v.id}: agent test should pass on AI code`);
+    for (const t of v.exampleTests) assert.ok(await passes(v.reference, t), `${v.id}: example passes on reference`);
+    for (const d of v.defects) {
+      let caught = false;
+      for (const t of v.exampleTests) if (!(await passes(d.variant, t))) { caught = true; break; }
+      assert.ok(caught, `${v.id}/${d.id}: some example test exposes it`);
+    }
+  }
+  for (const c of ai.compares) assert.ok(c.best >= 0 && c.best < c.options.length, c.id);
+});
+
+test("AI-assisted attempts are scored on the AI track, never as independent", async () => {
+  const { ingest } = await import("../src/routes/proficiency.js");
+  const u = newUser("aimode");
+  const now = Date.now();
+  db.prepare("INSERT INTO coding_progress (user_id, problem_id, attempts, best_passed, total, solved, first_try, updated_at) VALUES (?, 'code-25', 1, 5, 5, 1, 1, ?)").run(u, now);
+  db.prepare("INSERT INTO coding_progress (user_id, problem_id, attempts, best_passed, total, solved, first_try, updated_at) VALUES (?, 'code-26', 1, 5, 5, 1, 1, ?)").run(u, now);
+  db.prepare("INSERT INTO ai_item_mode (user_id, item_kind, item_id, started_at) VALUES (?, 'coding', 'code-26', ?)").run(u, now);
+  ingest(u);
+  const mode = (item: string) => (db.prepare("SELECT DISTINCT mode FROM evidence WHERE user_id = ? AND item = ?").get(u, item) as { mode: string }).mode;
+  assert.equal(mode("code-25"), "independent");
+  assert.equal(mode("code-26"), "ai");
+});

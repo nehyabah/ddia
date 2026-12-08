@@ -34,6 +34,7 @@ import { ProgressPage } from "./pages/Progress";
 import { InterviewPage, PractisePage } from "./pages/Practise";
 import { DebugList, DebugPlay, PRList, PRReview } from "./pages/Debug";
 import { RepoList, RepoPlay } from "./pages/Repo";
+import { AiHub, ComparePlay, SpecPlay, VerifyPlay } from "./pages/AiPath";
 import { ApplicationsPage, DeepDivePage, EstimationList, EstimationPlay, RoadmapPage, WhyUsPage } from "./pages/Career";
 
 type NavItem = { to: string; label: string; icon: IconName; badge?: number; end?: boolean; desktopOnly?: boolean; mobileOnly?: boolean; match?: string[] };
@@ -46,7 +47,7 @@ function Shell() {
   if (!profile) return null;
   const items: NavItem[] = [
     { to: "/", label: "Today", icon: "home", end: true, match: ["/review", "/commitment"], badge: profile.dueCount },
-    { to: "/practise", label: "Practise", icon: "code", match: ["/chapter", "/coding", "/practical", "/java", "/puzzles", "/estimation", "/mongo", "/prep", "/debug", "/pr", "/repos", "/repo"] },
+    { to: "/practise", label: "Practise", icon: "code", match: ["/chapter", "/coding", "/practical", "/java", "/puzzles", "/estimation", "/mongo", "/prep", "/debug", "/pr", "/repos", "/repo", "/ai"] },
     { to: "/interview", label: "Interview", icon: "brief", match: ["/mock", "/behavioral", "/deepdive", "/design", "/whyus", "/companies", "/applications", "/readiness"] },
     { to: "/progress", label: "Progress", icon: "chart", match: ["/stats", "/report", "/history", "/roadmap"] },
     { to: "/notes", label: "Notes", icon: "notes", desktopOnly: true },
@@ -137,6 +138,10 @@ export function App() {
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/progress" element={<ProgressPage />} />
           <Route path="/practise" element={<PractisePage />} />
+          <Route path="/ai" element={<AiHub />} />
+          <Route path="/ai/verify/:id" element={<VerifyPlay />} />
+          <Route path="/ai/spec/:id" element={<SpecPlay />} />
+          <Route path="/ai/compare/:id" element={<ComparePlay />} />
           <Route path="/repos" element={<RepoList />} />
           <Route path="/repo/:id" element={<RepoPlay />} />
           <Route path="/debug" element={<DebugList />} />

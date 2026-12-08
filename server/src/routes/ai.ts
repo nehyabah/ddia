@@ -245,3 +245,18 @@ ai.post("/ai/followup/grade", async (req, res) => {
   const badges = addXP(u, xp, "ai:followup");
   res.json({ ...g, xp, newBadges: badges.map((b) => ({ id: b, label: BADGES[b] ?? b })), used: used + 1, limit: DAILY_LIMIT });
 });
+
+/* ---------- plain chat (used by the in-app coding assistant) ---------- */
+export const aiEnabled = () => enabled();
+export async function chatText(system: string, messages: { role: "user" | "assistant"; content: string }[], maxTokens = 2000) {
+  try {
+    const r = await getClient().messages.create({ model: MODEL, max_tokens: maxTokens, output_config: { effort: "low" }, system, messages } as never) as unknown as
+      { content: { type: string; text?: string }[]; usage?: { input_tokens: number; output_tokens: number }; stop_reason?: string };
+    const text = r.content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("").trim();
+    return { text, inTok: r.usage?.input_tokens ?? 0, outTok: r.usage?.output_tokens ?? 0 };
+  } catch (e) {
+    if (e instanceof Anthropic.RateLimitError) throw new HttpError(429, "The assistant is busy. Try again in a minute.");
+    if (e instanceof Anthropic.APIError) { console.error("[assist]", e.status, e.message); throw new HttpError(502, "The assistant failed. Try again."); }
+    throw e;
+  }
+}

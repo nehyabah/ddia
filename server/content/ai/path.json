@@ -1,0 +1,474 @@
+{
+  "specs": [
+    {
+      "id": "spec-01",
+      "title": "Add pagination to the orders endpoint",
+      "level": "medium",
+      "task": "**Task:** `GET /api/orders` returns every order for the user; large accounts time out. Add cursor-based pagination.\n\n**Repo:**\n- `src/routes/orders.ts` – Express router\n- `src/repos/orderRepo.ts` – Postgres queries via `pg`, all SQL lives here\n- `src/routes/products.ts` – already implements cursor pagination (`?cursor=&limit=`, response `{items, nextCursor}`)\n- Tests: `test/routes/*.test.ts` (Vitest + supertest)\n\n**Constraints:** mobile app v3 still calls the endpoint without params and expects an array for the next 2 months.",
+      "goal": "Write the prompt/spec you would give a coding agent to complete this task safely and verifiably.",
+      "keyPoints": [
+        "Scoped goal: cursor pagination for GET /api/orders only",
+        "Point to products.ts as the reference pattern and orderRepo.ts for SQL; ignore other routes",
+        "Backward compatibility: no params → legacy array response (or explicit decision) for app v3",
+        "Acceptance criteria: limit default/max, stable ordering (created_at, id) tiebreak, nextCursor null at end, invalid cursor → 400",
+        "Edge cases: empty result, orders inserted between pages, limit out of range",
+        "Tests first in test/routes/orders.test.ts; run full suite and type check",
+        "Do not change DB schema except an index if justified, do not touch other routes"
+      ],
+      "pitfalls": [
+        "“Add pagination to orders” with no pattern reference, so it invents a new response shape",
+        "Forgetting the legacy client contract",
+        "No ordering/tiebreak requirement → duplicated or skipped rows",
+        "No tests or verification step requested"
+      ]
+    },
+    {
+      "id": "spec-02",
+      "title": "Fix a timezone bug in daily report",
+      "level": "medium",
+      "task": "**Bug:** the daily sales report for Sydney customers includes orders from the previous day.\n\n**Repo:**\n- `src/reports/daily.ts` – builds date range with `new Date(dateStr)` and `setHours(0,0,0,0)`\n- `src/lib/time.ts` – helpers using `date-fns-tz` (team convention: all tz logic goes here)\n- Customers have `timezone` (IANA string) in `customers` table\n- Tests in `test/reports/daily.test.ts`, run with `TZ=UTC`.",
+      "goal": "Write the prompt/spec you would give a coding agent to complete this task safely and verifiably.",
+      "keyPoints": [
+        "Precise symptom with repro: customer tz, date, expected vs actual orders",
+        "Context: daily.ts and time.ts only; convention that tz logic lives in time.ts using date-fns-tz",
+        "Ask agent to explain root cause (local vs UTC parsing) before fixing",
+        "Failing regression tests first: Australia/Sydney, America/Los_Angeles, DST transition days",
+        "Acceptance: range = [start of day, start of next day) in customer tz, converted to UTC",
+        "Constraint: no new date library; do not change report output format",
+        "Verify by running tests also with a non-UTC TZ env"
+      ],
+      "pitfalls": [
+        "“Fix the timezone bug” with no repro data",
+        "Not mentioning DST and half-open range edge cases",
+        "Letting the agent add a new library or scattered tz code",
+        "Tests that only run in UTC so the bug is invisible"
+      ]
+    },
+    {
+      "id": "spec-03",
+      "title": "Add rate limiting to login",
+      "level": "hard",
+      "task": "**Task:** Brute-force attempts on `POST /auth/login`. Add rate limiting.\n\n**Repo:**\n- `src/auth/login.ts` – handler\n- `src/middleware/` – existing middlewares follow `(opts) => (req,res,next)` factory style\n- Redis client in `src/lib/redis.ts` (already used for sessions)\n- Service runs 6 instances behind a load balancer; `req.ip` is correct (trust proxy configured).\n- Security team requires: generic error messages, no logging of passwords.",
+      "goal": "Write the prompt/spec you would give a coding agent to complete this task safely and verifiably.",
+      "keyPoints": [
+        "Goal: limit per IP and per account (e.g. N attempts / window), return 429 with Retry-After",
+        "Must be distributed: use Redis (shared across 6 instances), atomic INCR+EXPIRE or Lua",
+        "Follow middleware factory convention; reuse redis.ts",
+        "Security constraints: generic messages, no password logging, avoid account-enumeration differences",
+        "Edge cases: Redis unavailable (fail-open vs fail-closed decision stated), successful login resets counter, IPv6",
+        "Tests: unit with fake clock/redis mock + integration test hitting limit",
+        "Stages: plan → middleware + tests → wire into login route → review; do not touch session code"
+      ],
+      "pitfalls": [
+        "In-memory limiter that breaks with multiple instances",
+        "No decision on Redis failure behaviour",
+        "Different error text for unknown user vs wrong password",
+        "Agent free to refactor auth module"
+      ]
+    },
+    {
+      "id": "spec-04",
+      "title": "Migrate a module from callbacks to async/await",
+      "level": "medium",
+      "task": "**Task:** Convert `src/legacy/fileStore.js` (600 lines, Node callback style) to async/await.\n\n**Repo:**\n- 14 call sites across `src/`\n- No tests for fileStore\n- ESLint config forbids floating promises\n- `src/storage/blobStore.ts` is a modern async reference.",
+      "goal": "Write the prompt/spec you would give a coding agent to complete this task safely and verifiably.",
+      "keyPoints": [
+        "Stage 1: characterization tests for current behaviour (incl. error cases) before refactoring",
+        "Reference blobStore.ts for style; keep public function names",
+        "Decide compatibility: update all 14 call sites or provide callback shim — state it",
+        "Preserve error semantics (ENOENT handling, error types) and ordering of operations",
+        "Small batches with commits; run full tests + lint (no floating promises) after each",
+        "Non-goals: no behaviour changes, no renaming, no dependency upgrades"
+      ],
+      "pitfalls": [
+        "One-shot “convert to async” with no tests",
+        "Silently changing error behaviour",
+        "Allowing extra refactors mixed in",
+        "Not addressing call sites"
+      ]
+    },
+    {
+      "id": "spec-05",
+      "title": "Add CSV export to admin dashboard",
+      "level": "medium",
+      "task": "**Task:** Admins want to export the filtered users table as CSV.\n\n**Repo:**\n- `web/src/pages/admin/Users.tsx` – React table with filters\n- `api/src/routes/admin/users.ts` – list endpoint with same filters\n- Users can number 200k rows\n- Fields include email and phone (PII); exports must be audit-logged via `auditLog(event)` in `api/src/lib/audit.ts`.",
+      "goal": "Write the prompt/spec you would give a coding agent to complete this task safely and verifiably.",
+      "keyPoints": [
+        "Server-side export endpoint reusing existing filter parsing; streaming for 200k rows",
+        "Correct CSV escaping (commas, quotes, newlines) and CSV/formula injection protection (cells starting =,+,-,@)",
+        "Authorization: admin only; audit log each export with filters and row count",
+        "Acceptance: matches table filters, column list fixed, UTF-8 with header",
+        "Tests: escaping, injection, auth denied, large dataset streaming",
+        "Frontend: button only, no new state library; do not change list endpoint response"
+      ],
+      "pitfalls": [
+        "Building CSV in the browser from the current page only",
+        "Naive join(\",\") escaping",
+        "Forgetting audit log/PII",
+        "Loading all rows in memory"
+      ]
+    },
+    {
+      "id": "spec-06",
+      "title": "Investigate flaky test",
+      "level": "hard",
+      "task": "**Bug:** `test/jobs/scheduler.test.ts` fails ~1 in 20 CI runs with “expected 3 calls, got 2”.\n\n**Repo:**\n- `src/jobs/scheduler.ts` uses `setTimeout` and `Date.now()`\n- Tests use real timers\n- CI runs tests in parallel workers.",
+      "goal": "Write the prompt you would give an agent to diagnose and fix the flakiness (not just make it pass).",
+      "keyPoints": [
+        "Goal is root cause, not green: forbid retries, skip or loosened assertions",
+        "Give failure output, frequency and CI conditions",
+        "Ask for hypotheses ranked with evidence before code changes",
+        "Suggest fake timers / injected clock as likely direction; check shared state between tests",
+        "Acceptance: test passes N (e.g. 200) repeated runs locally incl. parallel mode",
+        "Scope: scheduler and its test; production code changed only if a real bug is found, with regression test"
+      ],
+      "pitfalls": [
+        "“Make the test pass” → agent adds retry or increases timeout",
+        "No repro/loop verification",
+        "Allowing assertion weakening",
+        "Not separating test bug vs product bug"
+      ]
+    },
+    {
+      "id": "spec-07",
+      "title": "Add LLM summary feature with structured output",
+      "level": "hard",
+      "task": "**Task:** Add “Summarize ticket” to support tool: call LLM, return `{summary, sentiment, priority}`.\n\n**Repo:**\n- `src/ai/client.ts` – wrapper around the LLM API with timeout and retry already\n- `src/ai/prompts/` – prompts stored as versioned `.md` files\n- Zod is used for validation everywhere\n- Ticket text may contain customer PII and untrusted content.",
+      "goal": "Write the prompt/spec you would give a coding agent to complete this task safely and verifiably.",
+      "keyPoints": [
+        "Use existing client.ts and prompts folder convention; no direct SDK calls",
+        "Zod schema: sentiment/priority enums, summary length bound; validate and bounded repair retry",
+        "Treat ticket text as untrusted (delimit it, no tools/actions), output displayed as plain text",
+        "PII: follow redaction/logging policy, do not log raw ticket",
+        "Failure UX: timeout/invalid → graceful error, no partial data",
+        "Tests with mocked client: valid, invalid JSON, truncated, injection text; small golden-set eval script",
+        "Do not change ticket schema or other AI features"
+      ],
+      "pitfalls": [
+        "No schema/validation",
+        "Ignoring prompt injection in ticket text",
+        "Logging raw PII",
+        "Bypassing the existing client"
+      ]
+    },
+    {
+      "id": "spec-08",
+      "title": "Dependency upgrade with breaking changes",
+      "level": "medium",
+      "task": "**Task:** Upgrade the HTTP client library from v2 to v3 (v3 renames `timeout` option and changes error class).\n\n**Repo:**\n- Used in 9 files under `src/integrations/`\n- Integration tests use recorded fixtures\n- Lockfile committed; CI runs `npm audit`.",
+      "goal": "Write the prompt/spec you would give a coding agent to complete this task safely and verifiably.",
+      "keyPoints": [
+        "Provide the official migration notes / changelog excerpt as context (avoid hallucinated APIs)",
+        "Scope: only this library; no other upgrades",
+        "List the call sites and the specific breaking changes to handle (timeout option, error class checks)",
+        "Acceptance: type check, all integration tests, npm audit clean",
+        "Edge: error handling paths (instanceof checks) covered by tests",
+        "Stage per file or group with commits; summarize changes and any behaviour differences"
+      ],
+      "pitfalls": [
+        "Relying on model memory for the v3 API",
+        "Letting it bump other deps",
+        "Ignoring error-path changes",
+        "No verification step"
+      ]
+    }
+  ],
+  "compares": [
+    {
+      "id": "cmp-01",
+      "title": "Debounce function",
+      "level": "medium",
+      "task": "Implement `debounce(fn, ms)` that delays calls until `ms` have passed since the last call, invoking `fn` with the **latest** arguments and preserving `this`.",
+      "options": [
+        {
+          "label": "A",
+          "author": "agent A",
+          "code": "function debounce(fn, ms) {\n  let t;\n  return function (...args) {\n    clearTimeout(t);\n    t = setTimeout(() => fn.apply(this, args), ms);\n  };\n}"
+        },
+        {
+          "label": "B",
+          "author": "agent B",
+          "code": "function debounce(fn, ms) {\n  let t;\n  return (...args) => {\n    if (t) return;\n    t = setTimeout(() => { fn(...args); t = null; }, ms);\n  };\n}"
+        },
+        {
+          "label": "C",
+          "author": "agent C",
+          "code": "class Debouncer {\n  constructor(fn, ms, opts = {}) { this.fn = fn; this.ms = ms; this.opts = opts; this.queue = []; }\n  call(...args) { this.queue.push(args); clearTimeout(this.t);\n    this.t = setTimeout(() => { const a = this.queue.pop(); this.queue = []; this.fn(...a); }, this.ms); }\n}\nfunction debounce(fn, ms) { const d = new Debouncer(fn, ms); return (...a) => d.call(...a); }"
+        }
+      ],
+      "best": 0,
+      "reasons": [
+        "A resets the timer on each call and uses the latest args with the correct `this` — matches spec",
+        "B is a throttle-like leading-window: ignores later calls and uses the FIRST args — wrong",
+        "B and C use arrow functions/plain calls so `this` is lost",
+        "C works for args but is over-engineered (unused opts, queue array) and loses `this`",
+        "A is smallest and easiest to test with fake timers"
+      ],
+      "keyPoints": [
+        "Latest-args semantics",
+        "`this` preservation",
+        "Debounce vs throttle distinction",
+        "Simplicity over unnecessary abstraction"
+      ]
+    },
+    {
+      "id": "cmp-02",
+      "title": "Safe integer parsing of query param",
+      "level": "medium",
+      "task": "Parse `req.query.limit` into an integer between 1 and 100, default 20. Reject garbage like `\"10abc\"` with 400.",
+      "options": [
+        {
+          "label": "A",
+          "author": "agent A",
+          "code": "const limit = parseInt(req.query.limit) || 20;\nif (limit > 100) return res.status(400).end();"
+        },
+        {
+          "label": "B",
+          "author": "agent B",
+          "code": "const raw = req.query.limit;\nlet limit = 20;\nif (raw !== undefined) {\n  if (typeof raw !== 'string' || !/^\\d+$/.test(raw)) return res.status(400).json({ error: 'invalid_limit' });\n  limit = Number(raw);\n  if (limit < 1 || limit > 100) return res.status(400).json({ error: 'invalid_limit' });\n}"
+        },
+        {
+          "label": "C",
+          "author": "agent C",
+          "code": "const schema = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) });\nconst { limit } = schema.parse(req.query);"
+        }
+      ],
+      "best": 1,
+      "reasons": [
+        "B rejects \"10abc\", arrays (?limit=1&limit=2), 0 and >100 with a clear 400",
+        "A: parseInt(\"10abc\") = 10 accepted; \"0\" becomes default 20; negatives pass through",
+        "C is close but z.coerce.number() turns \"\" into 0 and throws instead of a 400 response unless handled; arrays coerce oddly",
+        "C is fine if the codebase already uses zod with an error middleware — but as written its error handling is missing",
+        "B is explicit and directly testable"
+      ],
+      "keyPoints": [
+        "parseInt leniency",
+        "Array/duplicate query params",
+        "Boundary values 0, 1, 100, 101",
+        "Error response contract"
+      ]
+    },
+    {
+      "id": "cmp-03",
+      "title": "Retry with backoff",
+      "level": "hard",
+      "task": "Write `withRetry(fn, {retries})` for calling an HTTP API: retry only on network errors, 429 and 5xx; exponential backoff with jitter; do not retry 4xx.",
+      "options": [
+        {
+          "label": "A",
+          "author": "agent A",
+          "code": "async function withRetry(fn, { retries = 3 } = {}) {\n  for (let i = 0; ; i++) {\n    try { return await fn(); }\n    catch (e) {\n      const s = e.status;\n      const retryable = s === undefined || s === 429 || s >= 500;\n      if (!retryable || i >= retries) throw e;\n      const base = 200 * 2 ** i;\n      await new Promise(r => setTimeout(r, base / 2 + Math.random() * base / 2));\n    }\n  }\n}"
+        },
+        {
+          "label": "B",
+          "author": "agent B",
+          "code": "async function withRetry(fn, { retries = 3 } = {}) {\n  let err;\n  for (let i = 0; i < retries; i++) {\n    try { return await fn(); } catch (e) { err = e; await new Promise(r => setTimeout(r, 1000)); }\n  }\n  throw err;\n}"
+        },
+        {
+          "label": "C",
+          "author": "agent C",
+          "code": "async function withRetry(fn, { retries = 3 } = {}) {\n  try { return await fn(); }\n  catch (e) {\n    if (retries === 0 || (e.status && e.status < 500)) throw e;\n    await new Promise(r => setTimeout(r, 2 ** (3 - retries) * 200));\n    return withRetry(fn, { retries: retries - 1 });\n  }\n}"
+        }
+      ],
+      "best": 0,
+      "reasons": [
+        "A retries only network errors/429/5xx, uses exponential backoff with jitter, and makes retries+1 total attempts",
+        "B retries everything including 400/401, uses fixed delay without jitter, and sleeps after the final failure",
+        "C treats 429 as non-retryable (429 < 500) — the most important case for APIs",
+        "C has no jitter and its delay formula depends on the default retries value",
+        "A could be extended to honour Retry-After, but is the only correct one"
+      ],
+      "keyPoints": [
+        "Retryable classification incl. 429",
+        "Jitter to avoid retry storms",
+        "Attempt counting / no sleep after last failure",
+        "Not retrying client errors"
+      ]
+    },
+    {
+      "id": "cmp-04",
+      "title": "Cosine similarity top-k",
+      "level": "medium",
+      "task": "Given a query vector and an array of `{id, vec}` documents, return the ids of the top `k` most similar by cosine similarity. Vectors are NOT guaranteed normalised.",
+      "options": [
+        {
+          "label": "A",
+          "author": "agent A",
+          "code": "function topK(q, docs, k) {\n  return docs.map(d => ({ id: d.id, s: d.vec.reduce((a, x, i) => a + x * q[i], 0) }))\n    .sort((a, b) => b.s - a.s).slice(0, k).map(d => d.id);\n}"
+        },
+        {
+          "label": "B",
+          "author": "agent B",
+          "code": "function topK(q, docs, k) {\n  const norm = v => Math.sqrt(v.reduce((a, x) => a + x * x, 0));\n  const nq = norm(q);\n  if (nq === 0) return [];\n  return docs.map(d => {\n      const nd = norm(d.vec);\n      const dot = d.vec.reduce((a, x, i) => a + x * q[i], 0);\n      return { id: d.id, s: nd === 0 ? -Infinity : dot / (nq * nd) };\n    })\n    .sort((a, b) => b.s - a.s).slice(0, k).map(d => d.id);\n}"
+        },
+        {
+          "label": "C",
+          "author": "agent C",
+          "code": "function topK(q, docs, k) {\n  const scored = docs.map(d => ({ id: d.id, s: cos(q, d.vec) }));\n  scored.sort((a, b) => a.s - b.s);\n  return scored.slice(-k).map(d => d.id);\n}\nconst cos = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0) / (Math.hypot(...a) * Math.hypot(...b));"
+        }
+      ],
+      "best": 1,
+      "reasons": [
+        "B computes true cosine similarity and handles zero vectors (no NaN)",
+        "A uses raw dot product — wrong when vectors are not normalised (long docs win)",
+        "C returns ids in ascending order (least similar of the top-k first) and NaN on zero vectors breaks sorting",
+        "C’s Math.hypot(...a) spreads large vectors as arguments — can hit argument limits for big dimensions",
+        "B could precompute doc norms for performance, but is correct"
+      ],
+      "keyPoints": [
+        "Normalisation assumption",
+        "Zero-vector / NaN handling",
+        "Result ordering",
+        "Performance considerations (precomputed norms, heap for large n)"
+      ]
+    },
+    {
+      "id": "cmp-05",
+      "title": "Validate LLM JSON output",
+      "level": "hard",
+      "task": "Parse the LLM response text into `{ title: string, tags: string[] (max 5), priority: \"low\"|\"med\"|\"high\" }`. On invalid output, retry once with the error; then throw.",
+      "options": [
+        {
+          "label": "A",
+          "author": "agent A",
+          "code": "async function getTicket(prompt) {\n  const text = await llm(prompt);\n  return JSON.parse(text.replace(/```json|```/g, ''));\n}"
+        },
+        {
+          "label": "B",
+          "author": "agent B",
+          "code": "const Ticket = z.object({ title: z.string().min(1), tags: z.array(z.string()).max(5), priority: z.enum(['low','med','high']) });\nasync function getTicket(prompt) {\n  let msg = prompt;\n  for (let i = 0; i < 2; i++) {\n    const text = await llm(msg);\n    try { return Ticket.parse(JSON.parse(text)); }\n    catch (e) { msg = prompt + '\\nYour previous output was invalid: ' + e.message + '\\nReturn only valid JSON.'; }\n  }\n  throw new Error('invalid_llm_output');\n}"
+        },
+        {
+          "label": "C",
+          "author": "agent C",
+          "code": "async function getTicket(prompt) {\n  for (;;) {\n    try {\n      const o = JSON.parse(await llm(prompt));\n      if (o.title && Array.isArray(o.tags)) return o;\n    } catch {}\n  }\n}"
+        }
+      ],
+      "best": 1,
+      "reasons": [
+        "B validates full schema (enum, max 5 tags, non-empty title), retries once with the error fed back, then throws",
+        "A only strips fences and parses — no validation of shape or enum; invalid priority flows downstream",
+        "C loops forever on persistent failure (cost and hang), never feeds back the error, and does not check priority or tag count",
+        "C swallows all errors silently",
+        "B is bounded, testable with a mocked llm()"
+      ],
+      "keyPoints": [
+        "Schema validation vs JSON.parse",
+        "Bounded retries",
+        "Feeding validation errors back",
+        "Failure surfaced explicitly"
+      ]
+    },
+    {
+      "id": "cmp-06",
+      "title": "Escape HTML in user comment",
+      "level": "medium",
+      "task": "Render a user comment into an HTML string safely.",
+      "options": [
+        {
+          "label": "A",
+          "author": "agent A",
+          "code": "const render = c => '<p>' + c.replace(/<script.*?>.*?<\\/script>/gi, '') + '</p>';"
+        },
+        {
+          "label": "B",
+          "author": "agent B",
+          "code": "const esc = s => s.replace(/[&<>\"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '\"':'&quot;', \"'\":'&#39;' }[ch]));\nconst render = c => '<p>' + esc(String(c)) + '</p>';"
+        },
+        {
+          "label": "C",
+          "author": "agent C",
+          "code": "const render = c => '<p>' + c.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/&/g, '&amp;') + '</p>';"
+        }
+      ],
+      "best": 1,
+      "reasons": [
+        "B escapes all five significant characters with & handled in the same pass, and coerces non-strings",
+        "A is a blocklist: `<img src=x onerror=...>` still executes — XSS",
+        "C escapes & AFTER < and >, double-escaping them to `&amp;lt;` — output is wrong (though not XSS)",
+        "C also ignores quotes, unsafe if reused in attributes",
+        "Best practice: prefer framework auto-escaping; B is the correct manual fallback"
+      ],
+      "keyPoints": [
+        "Allow-list escaping vs blocklist filtering",
+        "Escape order / double escaping",
+        "Attribute context and quotes",
+        "Prefer framework escaping"
+      ]
+    },
+    {
+      "id": "cmp-07",
+      "title": "Group events by day",
+      "level": "medium",
+      "task": "Given events `{ts: ISO string}`, count events per calendar day in the user’s IANA timezone `tz`. Return `{ \"YYYY-MM-DD\": count }`.",
+      "options": [
+        {
+          "label": "A",
+          "author": "agent A",
+          "code": "function byDay(events, tz) {\n  const out = {};\n  for (const e of events) { const d = e.ts.slice(0, 10); out[d] = (out[d] || 0) + 1; }\n  return out;\n}"
+        },
+        {
+          "label": "B",
+          "author": "agent B",
+          "code": "function byDay(events, tz) {\n  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });\n  const out = {};\n  for (const e of events) { const d = fmt.format(new Date(e.ts)); out[d] = (out[d] || 0) + 1; }\n  return out;\n}"
+        },
+        {
+          "label": "C",
+          "author": "agent C",
+          "code": "function byDay(events, tz) {\n  const offsets = { 'America/New_York': -5, 'Europe/London': 0, 'Asia/Tokyo': 9 };\n  const out = {};\n  for (const e of events) {\n    const d = new Date(new Date(e.ts).getTime() + (offsets[tz] ?? 0) * 3600e3).toISOString().slice(0, 10);\n    out[d] = (out[d] || 0) + 1;\n  }\n  return out;\n}"
+        }
+      ],
+      "best": 1,
+      "reasons": [
+        "B uses Intl with the IANA zone, so DST and all zones are handled; en-CA yields YYYY-MM-DD",
+        "A slices the UTC (or source-offset) date string — ignores tz entirely; fastest but wrong near midnight",
+        "C hard-codes offsets: ignores DST and silently treats unknown zones as UTC",
+        "B reuses one formatter instance (good performance)",
+        "Tests should include events near midnight and DST transitions"
+      ],
+      "keyPoints": [
+        "Timezone correctness incl. DST",
+        "Unknown timezone handling",
+        "Formatter reuse for performance",
+        "Edge-case tests near midnight"
+      ]
+    },
+    {
+      "id": "cmp-08",
+      "title": "Concurrency-limited map",
+      "level": "hard",
+      "task": "Implement `mapLimit(items, limit, fn)` that runs async `fn` over items with at most `limit` in flight and returns results in input order. Reject on first error.",
+      "options": [
+        {
+          "label": "A",
+          "author": "agent A",
+          "code": "async function mapLimit(items, limit, fn) {\n  const results = [];\n  for (let i = 0; i < items.length; i += limit) {\n    results.push(...await Promise.all(items.slice(i, i + limit).map(fn)));\n  }\n  return results;\n}"
+        },
+        {
+          "label": "B",
+          "author": "agent B",
+          "code": "async function mapLimit(items, limit, fn) {\n  const results = new Array(items.length);\n  let next = 0;\n  async function worker() {\n    while (next < items.length) { const i = next++; results[i] = await fn(items[i], i); }\n  }\n  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));\n  return results;\n}"
+        },
+        {
+          "label": "C",
+          "author": "agent C",
+          "code": "async function mapLimit(items, limit, fn) {\n  const results = [];\n  const running = new Set();\n  for (const item of items) {\n    const p = fn(item).then(r => { results.push(r); running.delete(p); });\n    running.add(p);\n    if (running.size >= limit) await Promise.race(running);\n  }\n  await Promise.all(running);\n  return results;\n}"
+        }
+      ],
+      "best": 1,
+      "reasons": [
+        "B keeps exactly `limit` workers busy, preserves order by index and rejects on first error via Promise.all",
+        "A is correct in order but batches: one slow item stalls the whole batch, so throughput is worse than the limit allows (and fn gets the index arg from map, which may surprise)",
+        "C pushes results in completion order — order is wrong",
+        "C: a rejection leaves running set inconsistent; error handling is subtle",
+        "B handles empty input and limit > length"
+      ],
+      "keyPoints": [
+        "Result ordering",
+        "Sliding window vs batch throughput",
+        "Error propagation",
+        "Edge cases: empty array, limit larger than input"
+      ]
+    }
+  ]
+}

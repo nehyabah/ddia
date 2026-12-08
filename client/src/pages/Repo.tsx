@@ -6,6 +6,7 @@ import { Editor, runWorker } from "../components/Editor";
 import { Prose } from "../components/CodeView";
 import { GradeBox } from "../components/GradeBox";
 import { Icon } from "../components/ui";
+import { Assistant } from "../components/Assistant";
 
 type PFile = { path: string; code: string };
 type Test = { name: string; call: string; expected: unknown };
@@ -112,6 +113,7 @@ export function RepoPlay() {
         {(["issue", "files", "tests", "submit"] as const).map((t) => <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{{ issue: "Issue", files: `Files${changed.length ? ` (${changed.length}✎)` : ""}`, tests: "Tests", submit: "Submit" }[t]}</button>)}
       </div>
 
+      <Assistant kind="repo" id={data.id} files={[...data.docs.map((d) => ({ path: d.path, code: d.body })), ...files]} />
       {tab === "issue" && <section className="panel"><Prose text={data.issue} /><p className="small muted" style={{ marginBottom: 0 }}>{data.docs.length} docs and {data.files.length} code files in this repository. {data.visibleTests.length} visible tests; {data.hiddenCount} hidden acceptance tests on submit.</p></section>}
 
       {tab === "files" && (

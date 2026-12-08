@@ -6,6 +6,7 @@ import { Editor, runWorker } from "../components/Editor";
 import { Prose } from "../components/CodeView";
 import { GradeBox } from "../components/GradeBox";
 import { Icon } from "../components/ui";
+import { Assistant } from "../components/Assistant";
 
 /* ====================== debugging ladder ====================== */
 type PFile = { path: string; code: string };
@@ -146,6 +147,7 @@ export function DebugPlay() {
 
       {step === "fix" && (
         <>
+          <Assistant kind="ladder" id={data.id} files={files} />
           <div className="hypnote small"><b>Your hypothesis:</b> {hyp} <button className="linkbtn" onClick={() => setStep("hypothesis")}>edit</button></div>
           <div className="seg scrollseg filetabs">{files.map((f, i) => <button key={f.path} className={tab === i ? "on" : ""} onClick={() => setTab(i)}>{f.path}</button>)}</div>
           {files[tab] && <Editor value={files[tab].code} onChange={(v) => setFiles(files.map((f, i) => (i === tab ? { ...f, code: v } : f)))} rows={18} />}

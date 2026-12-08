@@ -6,6 +6,7 @@ import { GradeBox } from "../components/GradeBox";
 import { Editor, runWorker } from "../components/Editor";
 import { Prose } from "../components/CodeView";
 import { Icon } from "../components/ui";
+import { Assistant } from "../components/Assistant";
 import { CompanyChip, CompanyFilter, useCompanyFilter } from "./Companies";
 
 type Item = { id: string; due?: boolean; box?: number; pattern?: string | null; javaOnly?: boolean; company: string | null; title: string; level: string; topic: string; solved: boolean; attempts: number; bestPassed: number; total: number; javaScore: number | null };
@@ -98,6 +99,7 @@ export function CodingPlay() {
       <h2>{data.title}</h2>
       {data.review && <div className="coach-tip" style={{ marginBottom: 12 }}><b>Review</b><span>You solved this before. Re-solve it from scratch without looking: passing pushes the next review further out.</span></div>}
       <section className="panel"><Prose text={data.prompt} /></section>
+      <Assistant kind="coding" id={data.id} files={[{ path: lang === "java" ? "Solution.java" : "solution.ts", code: code[lang] }]} />
 
       {data.javaOnly ? <p className="small muted">Java only: write it, then get a code review focused on correctness under concurrency.</p> : <div className="seg" role="tablist">
         <button role="tab" aria-selected={lang === "js"} className={lang === "js" ? "on" : ""} onClick={() => setLang("js")}>TypeScript / JS · runs tests</button>

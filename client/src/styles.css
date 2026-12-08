@@ -1348,3 +1348,21 @@ h1,h2,h3,h4,b,strong,.hero h2,.node .num,.tile-stat .v,.s2-num,.welcome h1,.mx-s
 .ft-mod{margin-left:auto;color:var(--amber);font-size:.7rem}
 .chip.over{background:var(--redSoft);color:var(--red);border-color:transparent}
 .docview .prose{font-size:.92rem}
+
+/* ===================== AI assistant & path ===================== */
+.panel.assistant{padding:0;overflow:hidden;border-color:color-mix(in srgb,var(--accent) 25%,transparent)}
+.as-h{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:12px 14px;color:var(--ink)}
+.as-b{padding:0 14px 14px;display:grid;gap:10px}
+.as-log{display:grid;gap:8px;max-height:420px;overflow:auto}
+.as-m{padding:10px 12px;border-radius:14px;font-size:.9rem}
+.as-m.user{background:var(--accentSoft);justify-self:end;max-width:92%}
+.as-m.assistant{background:var(--surface2);max-width:100%}
+.as-m .prose pre{max-height:260px;overflow:auto}
+.as-files{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.as-files .themechip{font-family:var(--mono);font-size:.7rem}
+.agentnote{background:color-mix(in srgb,var(--orange) 6%,var(--glass))}
+.testrow{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--glass-line)}
+.testrow .field{margin:0}.field.mono{font-family:var(--mono);font-size:.84rem}
+.panel.optcode{display:block;width:100%;text-align:left;color:inherit;cursor:pointer;margin-bottom:10px}
+.panel.optcode.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}
+.panel.optcode.best{border-color:var(--teal)}.panel.optcode.wrong{border-color:var(--red)}

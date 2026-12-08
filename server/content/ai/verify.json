@@ -1,0 +1,1313 @@
+[
+  {
+    "id": "ver-01",
+    "title": "Inclusive daily date range",
+    "level": "medium",
+    "task": "Build **expandDailyRange(start: string, end: string): string[]** for a booking calendar.\n\n- Inputs are calendar days in `YYYY-MM-DD` form.\n- Return every day from `start` to `end` **inclusive**, in order. A one-day range (`start === end`) returns one day.\n- If `end` is before `start`, return `[]`.\n- Work in UTC calendar days so DST transitions never duplicate or skip a day (e.g. across late March / late October).\n- Throw an `Error` for malformed **or impossible** dates such as `2023-02-29` or `2024-04-31`; never silently roll them over.\n- Must handle month ends and leap years (`2024-02-28` → `2024-02-29` → `2024-03-01`).",
+    "agentNote": "Implemented `expandDailyRange` using UTC timestamps stepped by 24h, so it is completely DST-proof. Input is validated with a strict regex. Added tests for reversed ranges and bad formats. **All edge cases handled.**",
+    "aiFiles": [
+      {
+        "path": "dateRange.ts",
+        "code": "function parseDay(s: string): number {\n  if (typeof s !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(s)) throw new Error('invalid date: ' + s);\n  const parts = s.split('-').map(Number);\n  const t = Date.UTC(parts[0], parts[1] - 1, parts[2]);\n  return t;\n}\n\nfunction expandDailyRange(start: string, end: string): string[] {\n  const a = parseDay(start), b = parseDay(end);\n  const out: string[] = [];\n  for (let t = a; t < b; t += 86400000) out.push(new Date(t).toISOString().slice(0, 10));\n  return out;\n}\n"
+      }
+    ],
+    "agentTests": [
+      {
+        "name": "reversed range is empty",
+        "call": "expandDailyRange('2024-03-05','2024-03-01')",
+        "expected": []
+      },
+      {
+        "name": "bad format throws",
+        "call": "(()=>{try{expandDailyRange('2024/01/01','2024-01-03');return 'ok'}catch(e){return 'threw'}})()",
+        "expected": "threw"
+      },
+      {
+        "name": "contains middle day",
+        "call": "expandDailyRange('2024-01-01','2024-01-03').includes('2024-01-02')",
+        "expected": true
+      }
+    ],
+    "fn": "expandDailyRange",
+    "reference": [
+      {
+        "path": "dateRange.ts",
+        "code": "function parseDay(s: string): number {\n  if (typeof s !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(s)) throw new Error('invalid date: ' + s);\n  const parts = s.split('-').map(Number);\n  const t = Date.UTC(parts[0], parts[1] - 1, parts[2]);\n  if (new Date(t).toISOString().slice(0, 10) !== s) throw new Error('invalid date: ' + s);\n  return t;\n}\n\nfunction expandDailyRange(start: string, end: string): string[] {\n  const a = parseDay(start), b = parseDay(end);\n  const out: string[] = [];\n  for (let t = a; t <= b; t += 86400000) out.push(new Date(t).toISOString().slice(0, 10));\n  return out;\n}\n"
+      }
+    ],
+    "defects": [
+      {
+        "id": "d1",
+        "title": "End date excluded",
+        "category": "off-by-one",
+        "explanation": "The loop uses `t < b`, so the end day is dropped and a single-day range returns `[]`.",
+        "variant": [
+          {
+            "path": "dateRange.ts",
+            "code": "function parseDay(s: string): number {\n  if (typeof s !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(s)) throw new Error('invalid date: ' + s);\n  const parts = s.split('-').map(Number);\n  const t = Date.UTC(parts[0], parts[1] - 1, parts[2]);\n  if (new Date(t).toISOString().slice(0, 10) !== s) throw new Error('invalid date: ' + s);\n  return t;\n}\n\nfunction expandDailyRange(start: string, end: string): string[] {\n  const a = parseDay(start), b = parseDay(end);\n  const out: string[] = [];\n  for (let t = a; t < b; t += 86400000) out.push(new Date(t).toISOString().slice(0, 10));\n  return out;\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "title": "Impossible dates roll over",
+        "category": "edge-case",
+        "explanation": "Only the regex is checked; `Date.UTC` silently normalizes `2023-02-29` to `2023-03-01` instead of throwing.",
+        "variant": [
+          {
+            "path": "dateRange.ts",
+            "code": "function parseDay(s: string): number {\n  if (typeof s !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(s)) throw new Error('invalid date: ' + s);\n  const parts = s.split('-').map(Number);\n  const t = Date.UTC(parts[0], parts[1] - 1, parts[2]);\n  return t;\n}\n\nfunction expandDailyRange(start: string, end: string): string[] {\n  const a = parseDay(start), b = parseDay(end);\n  const out: string[] = [];\n  for (let t = a; t <= b; t += 86400000) out.push(new Date(t).toISOString().slice(0, 10));\n  return out;\n}\n"
+          }
+        ]
+      }
+    ],
+    "exampleTests": [
+      {
+        "name": "single-day range has one day",
+        "call": "expandDailyRange('2024-05-01','2024-05-01')",
+        "expected": [
+          "2024-05-01"
+        ]
+      },
+      {
+        "name": "leap-day span is inclusive",
+        "call": "expandDailyRange('2024-02-28','2024-03-01')",
+        "expected": [
+          "2024-02-28",
+          "2024-02-29",
+          "2024-03-01"
+        ]
+      },
+      {
+        "name": "Feb 29 in non-leap year throws",
+        "call": "(()=>{try{expandDailyRange('2023-02-29','2023-03-02');return 'ok'}catch(e){return 'threw'}})()",
+        "expected": "threw"
+      },
+      {
+        "name": "April 31 throws",
+        "call": "(()=>{try{expandDailyRange('2024-04-30','2024-04-31');return 'ok'}catch(e){return 'threw'}})()",
+        "expected": "threw"
+      }
+    ]
+  },
+  {
+    "id": "ver-02",
+    "title": "Split a bill to the cent",
+    "level": "medium",
+    "task": "Build **splitBill(total: number, n: number): number[]** that splits a dollar amount between `n` people.\n\n- Work in integer cents. Convert the total with correct rounding (beware floats: `1.15 * 100` is `114.99999999999999`).\n- The shares must **sum exactly** to the total. Shares differ by at most one cent; the extra cents go to the first people.\n- `n` must be a positive integer, otherwise throw. A negative or non-finite total throws.\n- Example: `splitBill(10, 3)` → `[3.34, 3.33, 3.33]`.",
+    "agentNote": "Done. `splitBill` converts to cents, divides, and converts back. Validation is in place for bad inputs. Tested even splits; the rounding is **mathematically exact**.",
+    "aiFiles": [
+      {
+        "path": "splitBill.ts",
+        "code": "function splitBill(total: number, n: number): number[] {\n  if (n === 0) throw new Error('n must be a positive integer');\n  if (typeof total !== 'number' || !isFinite(total) || total < 0) throw new Error('invalid total');\n  const cents = Math.floor(total * 100);\n  const base = Math.floor(cents / n);\n  const rem = cents - base * n;\n  const out: number[] = [];\n  for (let i = 0; i < n; i++) out.push(Math.round(cents / n) / 100);\n  return out;\n}\n"
+      }
+    ],
+    "agentTests": [
+      {
+        "name": "even split",
+        "call": "splitBill(100, 4)",
+        "expected": [
+          25,
+          25,
+          25,
+          25
+        ]
+      },
+      {
+        "name": "two ways",
+        "call": "splitBill(10, 2)",
+        "expected": [
+          5,
+          5
+        ]
+      },
+      {
+        "name": "zero people throws",
+        "call": "(()=>{try{splitBill(10, 0);return 'ok'}catch(e){return 'threw'}})()",
+        "expected": "threw"
+      }
+    ],
+    "fn": "splitBill",
+    "reference": [
+      {
+        "path": "splitBill.ts",
+        "code": "function splitBill(total: number, n: number): number[] {\n  if (!Number.isInteger(n) || n < 1) throw new Error('n must be a positive integer');\n  if (typeof total !== 'number' || !isFinite(total) || total < 0) throw new Error('invalid total');\n  const cents = Math.round(total * 100);\n  const base = Math.floor(cents / n);\n  const rem = cents - base * n;\n  const out: number[] = [];\n  for (let i = 0; i < n; i++) out.push((base + (i < rem ? 1 : 0)) / 100);\n  return out;\n}\n"
+      }
+    ],
+    "defects": [
+      {
+        "id": "d1",
+        "title": "Float truncation to cents",
+        "category": "precision",
+        "explanation": "`Math.floor(total * 100)` loses a cent whenever the float product lands just below the integer (1.15 → 114 cents).",
+        "variant": [
+          {
+            "path": "splitBill.ts",
+            "code": "function splitBill(total: number, n: number): number[] {\n  if (!Number.isInteger(n) || n < 1) throw new Error('n must be a positive integer');\n  if (typeof total !== 'number' || !isFinite(total) || total < 0) throw new Error('invalid total');\n  const cents = Math.floor(total * 100);\n  const base = Math.floor(cents / n);\n  const rem = cents - base * n;\n  const out: number[] = [];\n  for (let i = 0; i < n; i++) out.push((base + (i < rem ? 1 : 0)) / 100);\n  return out;\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "title": "Remainder cents lost",
+        "category": "precision",
+        "explanation": "Each share is `Math.round(cents / n)`, so 10/3 gives three 3.33 shares summing to 9.99.",
+        "variant": [
+          {
+            "path": "splitBill.ts",
+            "code": "function splitBill(total: number, n: number): number[] {\n  if (!Number.isInteger(n) || n < 1) throw new Error('n must be a positive integer');\n  if (typeof total !== 'number' || !isFinite(total) || total < 0) throw new Error('invalid total');\n  const cents = Math.round(total * 100);\n  const base = Math.floor(cents / n);\n  const rem = cents - base * n;\n  const out: number[] = [];\n  for (let i = 0; i < n; i++) out.push(Math.round(cents / n) / 100);\n  return out;\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d3",
+        "title": "Weak n validation",
+        "category": "error-handling",
+        "explanation": "Only `n === 0` is rejected; negative or fractional `n` returns nonsense instead of throwing.",
+        "variant": [
+          {
+            "path": "splitBill.ts",
+            "code": "function splitBill(total: number, n: number): number[] {\n  if (n === 0) throw new Error('n must be a positive integer');\n  if (typeof total !== 'number' || !isFinite(total) || total < 0) throw new Error('invalid total');\n  const cents = Math.round(total * 100);\n  const base = Math.floor(cents / n);\n  const rem = cents - base * n;\n  const out: number[] = [];\n  for (let i = 0; i < n; i++) out.push((base + (i < rem ? 1 : 0)) / 100);\n  return out;\n}\n"
+          }
+        ]
+      }
+    ],
+    "exampleTests": [
+      {
+        "name": "1.15 stays 1.15",
+        "call": "splitBill(1.15, 1)",
+        "expected": [
+          1.15
+        ]
+      },
+      {
+        "name": "0.29 split two ways",
+        "call": "splitBill(0.29, 2)",
+        "expected": [
+          0.15,
+          0.14
+        ]
+      },
+      {
+        "name": "10 three ways sums exactly",
+        "call": "splitBill(10, 3)",
+        "expected": [
+          3.34,
+          3.33,
+          3.33
+        ]
+      },
+      {
+        "name": "negative n throws",
+        "call": "(()=>{try{splitBill(10, -2);return 'ok'}catch(e){return 'threw'}})()",
+        "expected": "threw"
+      },
+      {
+        "name": "fractional n throws",
+        "call": "(()=>{try{splitBill(10, 2.5);return 'ok'}catch(e){return 'threw'}})()",
+        "expected": "threw"
+      }
+    ]
+  },
+  {
+    "id": "ver-03",
+    "title": "Cursor pagination",
+    "level": "medium",
+    "task": "Build **paginate(items, { limit, cursor })** over items sorted by unique ascending numeric `id`.\n\n- Returns `{ items, nextCursor }`. The cursor is the string id of the last item on the page; the next page starts **strictly after** it (no repeated items).\n- `nextCursor` is `null` when there are no more items — including when the last page is exactly full (no trailing empty page).\n- A cursor beyond the end (or for a deleted id past the end) returns `{ items: [], nextCursor: null }`.\n- `limit` defaults to 10 and must be a positive integer.",
+    "agentNote": "Implemented keyset pagination with `findIndex` on the cursor. First page and cursor generation are tested. Works for **any dataset size**.",
+    "aiFiles": [
+      {
+        "path": "paginate.ts",
+        "code": "function paginate(items: { id: number }[], opts?: { limit?: number; cursor?: string | null }) {\n  const limit = opts && opts.limit != null ? opts.limit : 10;\n  if (!Number.isInteger(limit) || limit < 1) throw new Error('invalid limit');\n  const cursor = opts ? opts.cursor : undefined;\n  let start = 0;\n  if (cursor != null) {\n    const after = Number(cursor);\n    start = items.findIndex(function (x) { return x.id >= after; });\n  }\n  const page = items.slice(start, start + limit);\n  const hasMore = page.length === limit;\n  return { items: page, nextCursor: hasMore ? String(page[page.length - 1].id) : null };\n}\n"
+      }
+    ],
+    "agentTests": [
+      {
+        "name": "first page",
+        "call": "(()=>{const r=paginate([1,2,3,4,5].map(id=>({id})),{limit:2});return {ids:r.items.map(x=>x.id),next:r.nextCursor}})()",
+        "expected": {
+          "ids": [
+            1,
+            2
+          ],
+          "next": "2"
+        }
+      },
+      {
+        "name": "default limit returns all",
+        "call": "(()=>{const r=paginate([1,2,3,4,5].map(id=>({id})),{});return {ids:r.items.map(x=>x.id),next:r.nextCursor}})()",
+        "expected": {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "next": null
+        }
+      }
+    ],
+    "fn": "paginate",
+    "reference": [
+      {
+        "path": "paginate.ts",
+        "code": "function paginate(items: { id: number }[], opts?: { limit?: number; cursor?: string | null }) {\n  const limit = opts && opts.limit != null ? opts.limit : 10;\n  if (!Number.isInteger(limit) || limit < 1) throw new Error('invalid limit');\n  const cursor = opts ? opts.cursor : undefined;\n  let start = 0;\n  if (cursor != null) {\n    const after = Number(cursor);\n    start = items.findIndex(function (x) { return x.id > after; });\n    if (start === -1) return { items: [], nextCursor: null };\n  }\n  const page = items.slice(start, start + limit);\n  const hasMore = start + limit < items.length;\n  return { items: page, nextCursor: hasMore ? String(page[page.length - 1].id) : null };\n}\n"
+      }
+    ],
+    "defects": [
+      {
+        "id": "d1",
+        "title": "Cursor item repeated",
+        "category": "off-by-one",
+        "explanation": "Uses `x.id >= after`, so each page starts with the last item of the previous page.",
+        "variant": [
+          {
+            "path": "paginate.ts",
+            "code": "function paginate(items: { id: number }[], opts?: { limit?: number; cursor?: string | null }) {\n  const limit = opts && opts.limit != null ? opts.limit : 10;\n  if (!Number.isInteger(limit) || limit < 1) throw new Error('invalid limit');\n  const cursor = opts ? opts.cursor : undefined;\n  let start = 0;\n  if (cursor != null) {\n    const after = Number(cursor);\n    start = items.findIndex(function (x) { return x.id >= after; });\n    if (start === -1) return { items: [], nextCursor: null };\n  }\n  const page = items.slice(start, start + limit);\n  const hasMore = start + limit < items.length;\n  return { items: page, nextCursor: hasMore ? String(page[page.length - 1].id) : null };\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "title": "Trailing empty page",
+        "category": "edge-case",
+        "explanation": "`hasMore` is `page.length === limit`, so an exactly full last page still emits a cursor that leads to an empty page.",
+        "variant": [
+          {
+            "path": "paginate.ts",
+            "code": "function paginate(items: { id: number }[], opts?: { limit?: number; cursor?: string | null }) {\n  const limit = opts && opts.limit != null ? opts.limit : 10;\n  if (!Number.isInteger(limit) || limit < 1) throw new Error('invalid limit');\n  const cursor = opts ? opts.cursor : undefined;\n  let start = 0;\n  if (cursor != null) {\n    const after = Number(cursor);\n    start = items.findIndex(function (x) { return x.id > after; });\n    if (start === -1) return { items: [], nextCursor: null };\n  }\n  const page = items.slice(start, start + limit);\n  const hasMore = page.length === limit;\n  return { items: page, nextCursor: hasMore ? String(page[page.length - 1].id) : null };\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d3",
+        "title": "Cursor past end returns last item",
+        "category": "edge-case",
+        "explanation": "When `findIndex` returns -1, `slice(-1, ...)` returns the final item instead of an empty page.",
+        "variant": [
+          {
+            "path": "paginate.ts",
+            "code": "function paginate(items: { id: number }[], opts?: { limit?: number; cursor?: string | null }) {\n  const limit = opts && opts.limit != null ? opts.limit : 10;\n  if (!Number.isInteger(limit) || limit < 1) throw new Error('invalid limit');\n  const cursor = opts ? opts.cursor : undefined;\n  let start = 0;\n  if (cursor != null) {\n    const after = Number(cursor);\n    start = items.findIndex(function (x) { return x.id > after; });\n  }\n  const page = items.slice(start, start + limit);\n  const hasMore = start + limit < items.length;\n  return { items: page, nextCursor: hasMore ? String(page[page.length - 1].id) : null };\n}\n"
+          }
+        ]
+      }
+    ],
+    "exampleTests": [
+      {
+        "name": "second page starts after cursor",
+        "call": "(()=>{const r=paginate([1,2,3,4,5].map(id=>({id})),{limit:2,cursor:'2'});return {ids:r.items.map(x=>x.id),next:r.nextCursor}})()",
+        "expected": {
+          "ids": [
+            3,
+            4
+          ],
+          "next": "4"
+        }
+      },
+      {
+        "name": "exactly full last page has null cursor",
+        "call": "(()=>{const r=paginate([1,2,3,4,5].map(id=>({id})),{limit:2,cursor:'3'});return {ids:r.items.map(x=>x.id),next:r.nextCursor}})()",
+        "expected": {
+          "ids": [
+            4,
+            5
+          ],
+          "next": null
+        }
+      },
+      {
+        "name": "limit equals length",
+        "call": "(()=>{const r=paginate([1,2,3,4,5].map(id=>({id})),{limit:5});return {ids:r.items.map(x=>x.id),next:r.nextCursor}})()",
+        "expected": {
+          "ids": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "next": null
+        }
+      },
+      {
+        "name": "cursor past end is empty",
+        "call": "(()=>{const r=paginate([1,2,3,4,5].map(id=>({id})),{limit:10,cursor:'99'});return {ids:r.items.map(x=>x.id),next:r.nextCursor}})()",
+        "expected": {
+          "ids": [],
+          "next": null
+        }
+      }
+    ]
+  },
+  {
+    "id": "ver-04",
+    "title": "Retry with exponential backoff",
+    "level": "hard",
+    "task": "Build **async retry(fn, opts)**.\n\n- `maxAttempts` (default 3) is the **total** number of calls to `fn`, including the first. Must be an integer ≥ 1.\n- Before attempt *k+1* wait `min(baseDelayMs * 2^(k-1), maxDelayMs)` via the injected `opts.sleep(ms)` (default base 100, max ∞). Never sleep after the final attempt.\n- If `opts.isRetryable(err)` returns false, rethrow immediately without sleeping.\n- When all attempts fail, reject with the **last** error.",
+    "agentNote": "Retry helper done with exponential backoff, configurable caps and a retryable predicate. Verified it returns on success and retries transient failures. **Production-ready.**",
+    "aiFiles": [
+      {
+        "path": "retry.ts",
+        "code": "async function retry<T>(fn: (attempt: number) => Promise<T>, opts?: any): Promise<T> {\n  const o = opts || {};\n  const maxAttempts = o.maxAttempts == null ? 3 : o.maxAttempts;\n  const base = o.baseDelayMs == null ? 100 : o.baseDelayMs;\n  const maxDelay = o.maxDelayMs == null ? Infinity : o.maxDelayMs;\n  const sleep = o.sleep || (async (_ms: number) => {});\n  const isRetryable = o.isRetryable || (() => true);\n  if (!Number.isInteger(maxAttempts) || maxAttempts < 1) throw new Error('maxAttempts must be >= 1');\n  let lastErr: any;\n  for (let attempt = 0; attempt <= maxAttempts; attempt++) {\n    try {\n      return await fn(attempt);\n    } catch (err) {\n      lastErr = err;\n      if (attempt === maxAttempts) break;\n      await sleep(base * Math.pow(2, attempt - 1));\n    }\n  }\n  throw lastErr;\n}\n"
+      }
+    ],
+    "agentTests": [
+      {
+        "name": "succeeds first try",
+        "call": "(async()=>{let n=0;const d=[];let out;try{out=await retry(async()=>{n++;if(n<=0)throw new Error('boom');return 'ok'},Object.assign({sleep:async ms=>{d.push(ms)}},{}))}catch(e){out='err:'+e.message};return {n,d,out}})()",
+        "expected": {
+          "n": 1,
+          "d": [],
+          "out": "ok"
+        }
+      },
+      {
+        "name": "eventually succeeds",
+        "call": "(async()=>{let n=0;const r=await retry(async()=>{n++;if(n<2)throw new Error('x');return n},{sleep:async()=>{}});return r})()",
+        "expected": 2
+      }
+    ],
+    "fn": "retry",
+    "reference": [
+      {
+        "path": "retry.ts",
+        "code": "async function retry<T>(fn: (attempt: number) => Promise<T>, opts?: any): Promise<T> {\n  const o = opts || {};\n  const maxAttempts = o.maxAttempts == null ? 3 : o.maxAttempts;\n  const base = o.baseDelayMs == null ? 100 : o.baseDelayMs;\n  const maxDelay = o.maxDelayMs == null ? Infinity : o.maxDelayMs;\n  const sleep = o.sleep || (async (_ms: number) => {});\n  const isRetryable = o.isRetryable || (() => true);\n  if (!Number.isInteger(maxAttempts) || maxAttempts < 1) throw new Error('maxAttempts must be >= 1');\n  let lastErr: any;\n  for (let attempt = 1; attempt <= maxAttempts; attempt++) {\n    try {\n      return await fn(attempt);\n    } catch (err) {\n      lastErr = err;\n      if (!isRetryable(err) || attempt === maxAttempts) break;\n      await sleep(Math.min(base * Math.pow(2, attempt - 1), maxDelay));\n    }\n  }\n  throw lastErr;\n}\n"
+      }
+    ],
+    "defects": [
+      {
+        "id": "d1",
+        "title": "One attempt too many",
+        "category": "off-by-one",
+        "explanation": "The loop starts at `attempt = 0`, so `fn` is called `maxAttempts + 1` times (and the first delay is halved).",
+        "variant": [
+          {
+            "path": "retry.ts",
+            "code": "async function retry<T>(fn: (attempt: number) => Promise<T>, opts?: any): Promise<T> {\n  const o = opts || {};\n  const maxAttempts = o.maxAttempts == null ? 3 : o.maxAttempts;\n  const base = o.baseDelayMs == null ? 100 : o.baseDelayMs;\n  const maxDelay = o.maxDelayMs == null ? Infinity : o.maxDelayMs;\n  const sleep = o.sleep || (async (_ms: number) => {});\n  const isRetryable = o.isRetryable || (() => true);\n  if (!Number.isInteger(maxAttempts) || maxAttempts < 1) throw new Error('maxAttempts must be >= 1');\n  let lastErr: any;\n  for (let attempt = 0; attempt <= maxAttempts; attempt++) {\n    try {\n      return await fn(attempt);\n    } catch (err) {\n      lastErr = err;\n      if (!isRetryable(err) || attempt === maxAttempts) break;\n      await sleep(Math.min(base * Math.pow(2, attempt - 1), maxDelay));\n    }\n  }\n  throw lastErr;\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "title": "maxDelayMs ignored",
+        "category": "wrong-assumption",
+        "explanation": "The delay is never capped, so long retry chains sleep for exponentially huge times.",
+        "variant": [
+          {
+            "path": "retry.ts",
+            "code": "async function retry<T>(fn: (attempt: number) => Promise<T>, opts?: any): Promise<T> {\n  const o = opts || {};\n  const maxAttempts = o.maxAttempts == null ? 3 : o.maxAttempts;\n  const base = o.baseDelayMs == null ? 100 : o.baseDelayMs;\n  const maxDelay = o.maxDelayMs == null ? Infinity : o.maxDelayMs;\n  const sleep = o.sleep || (async (_ms: number) => {});\n  const isRetryable = o.isRetryable || (() => true);\n  if (!Number.isInteger(maxAttempts) || maxAttempts < 1) throw new Error('maxAttempts must be >= 1');\n  let lastErr: any;\n  for (let attempt = 1; attempt <= maxAttempts; attempt++) {\n    try {\n      return await fn(attempt);\n    } catch (err) {\n      lastErr = err;\n      if (!isRetryable(err) || attempt === maxAttempts) break;\n      await sleep(base * Math.pow(2, attempt - 1));\n    }\n  }\n  throw lastErr;\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d3",
+        "title": "Non-retryable errors retried",
+        "category": "error-handling",
+        "explanation": "`isRetryable` is never consulted, so permanent failures (e.g. 400s) are retried with backoff.",
+        "variant": [
+          {
+            "path": "retry.ts",
+            "code": "async function retry<T>(fn: (attempt: number) => Promise<T>, opts?: any): Promise<T> {\n  const o = opts || {};\n  const maxAttempts = o.maxAttempts == null ? 3 : o.maxAttempts;\n  const base = o.baseDelayMs == null ? 100 : o.baseDelayMs;\n  const maxDelay = o.maxDelayMs == null ? Infinity : o.maxDelayMs;\n  const sleep = o.sleep || (async (_ms: number) => {});\n  const isRetryable = o.isRetryable || (() => true);\n  if (!Number.isInteger(maxAttempts) || maxAttempts < 1) throw new Error('maxAttempts must be >= 1');\n  let lastErr: any;\n  for (let attempt = 1; attempt <= maxAttempts; attempt++) {\n    try {\n      return await fn(attempt);\n    } catch (err) {\n      lastErr = err;\n      if (attempt === maxAttempts) break;\n      await sleep(Math.min(base * Math.pow(2, attempt - 1), maxDelay));\n    }\n  }\n  throw lastErr;\n}\n"
+          }
+        ]
+      }
+    ],
+    "exampleTests": [
+      {
+        "name": "maxAttempts is total calls",
+        "call": "(async()=>{let n=0;const d=[];let out;try{out=await retry(async()=>{n++;if(n<=99)throw new Error('boom');return 'ok'},Object.assign({sleep:async ms=>{d.push(ms)}},{maxAttempts:3,baseDelayMs:100}))}catch(e){out='err:'+e.message};return {n,d,out}})()",
+        "expected": {
+          "n": 3,
+          "d": [
+            100,
+            200
+          ],
+          "out": "err:boom"
+        }
+      },
+      {
+        "name": "maxAttempts 1 means no retry",
+        "call": "(async()=>{let n=0;const d=[];let out;try{out=await retry(async()=>{n++;if(n<=99)throw new Error('boom');return 'ok'},Object.assign({sleep:async ms=>{d.push(ms)}},{maxAttempts:1}))}catch(e){out='err:'+e.message};return {n,d,out}})()",
+        "expected": {
+          "n": 1,
+          "d": [],
+          "out": "err:boom"
+        }
+      },
+      {
+        "name": "delay capped",
+        "call": "(async()=>{let n=0;const d=[];let out;try{out=await retry(async()=>{n++;if(n<=99)throw new Error('boom');return 'ok'},Object.assign({sleep:async ms=>{d.push(ms)}},{maxAttempts:5,baseDelayMs:100,maxDelayMs:250}))}catch(e){out='err:'+e.message};return {n,d,out}})()",
+        "expected": {
+          "n": 5,
+          "d": [
+            100,
+            200,
+            250,
+            250
+          ],
+          "out": "err:boom"
+        }
+      },
+      {
+        "name": "non-retryable fails fast",
+        "call": "(async()=>{let n=0;const d=[];let out;try{out=await retry(async()=>{n++;if(n<=99)throw new Error('fatal');return 'ok'},Object.assign({sleep:async ms=>{d.push(ms)}},{maxAttempts:4,isRetryable:e=>e.message!=='fatal'}))}catch(e){out='err:'+e.message};return {n,d,out}})()",
+        "expected": {
+          "n": 1,
+          "d": [],
+          "out": "err:fatal"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ver-05",
+    "title": "Safe user search query builder",
+    "level": "hard",
+    "task": "Build **buildUserQuery({ name?, sortBy?, limit? })** returning `{ sql, params }` for a parameterized SQL driver.\n\n- `name` filters with `WHERE name LIKE ? ESCAPE '\\'` and param `%<name>%`. The user's literal `%`, `_` and backslash must be escaped with a backslash so they match literally.\n- `sortBy` must be one of `name`, `created_at` (default `created_at`); anything else **throws** — it is interpolated into SQL, so it must be whitelisted.\n- `limit` defaults to 20, must be a positive integer (else throw), and is clamped to 100. It is passed as a param (`LIMIT ?`).",
+    "agentNote": "Query builder uses bound parameters throughout, so it is **fully protected against SQL injection**. Handles optional filters and sensible defaults.",
+    "aiFiles": [
+      {
+        "path": "userQuery.ts",
+        "code": "const SORTABLE = ['name', 'created_at'];\n\nfunction escapeLike(s: string): string {\n  return String(s).replace(/[\\\\%_]/g, function (m) { return '\\\\' + m; });\n}\n\nfunction buildUserQuery(opts?: { name?: string; sortBy?: string; limit?: any }) {\n  const o: any = opts || {};\n  const params: any[] = [];\n  let sql = 'SELECT id, name FROM users';\n  if (o.name != null && o.name !== '') {\n    sql += \" WHERE name LIKE ? ESCAPE '\\\\'\";\n    params.push('%' + o.name + '%');\n  }\n  const sortBy = o.sortBy == null ? 'created_at' : o.sortBy;\n  sql += ' ORDER BY ' + sortBy;\n  let limit = o.limit == null ? 20 : o.limit;\n  limit = parseInt(limit, 10) || 20;\n  limit = Math.min(limit, 100);\n  sql += ' LIMIT ?';\n  params.push(limit);\n  return { sql: sql, params: params };\n}\n"
+      }
+    ],
+    "agentTests": [
+      {
+        "name": "defaults",
+        "call": "buildUserQuery({})",
+        "expected": {
+          "sql": "SELECT id, name FROM users ORDER BY created_at LIMIT ?",
+          "params": [
+            20
+          ]
+        }
+      },
+      {
+        "name": "sort by name, clamp",
+        "call": "buildUserQuery({sortBy:'name',limit:500}).params",
+        "expected": [
+          100
+        ]
+      }
+    ],
+    "fn": "buildUserQuery",
+    "reference": [
+      {
+        "path": "userQuery.ts",
+        "code": "const SORTABLE = ['name', 'created_at'];\n\nfunction escapeLike(s: string): string {\n  return String(s).replace(/[\\\\%_]/g, function (m) { return '\\\\' + m; });\n}\n\nfunction buildUserQuery(opts?: { name?: string; sortBy?: string; limit?: any }) {\n  const o: any = opts || {};\n  const params: any[] = [];\n  let sql = 'SELECT id, name FROM users';\n  if (o.name != null && o.name !== '') {\n    sql += \" WHERE name LIKE ? ESCAPE '\\\\'\";\n    params.push('%' + escapeLike(o.name) + '%');\n  }\n  const sortBy = o.sortBy == null ? 'created_at' : o.sortBy;\n  if (SORTABLE.indexOf(sortBy) === -1) throw new Error('invalid sortBy');\n  sql += ' ORDER BY ' + sortBy;\n  let limit = o.limit == null ? 20 : o.limit;\n  if (!Number.isInteger(limit) || limit < 1) throw new Error('invalid limit');\n  limit = Math.min(limit, 100);\n  sql += ' LIMIT ?';\n  params.push(limit);\n  return { sql: sql, params: params };\n}\n"
+      }
+    ],
+    "defects": [
+      {
+        "id": "d1",
+        "title": "ORDER BY injection",
+        "category": "security",
+        "explanation": "`sortBy` is concatenated into SQL with no whitelist; `\"name; DROP TABLE users\"` goes straight into the query.",
+        "variant": [
+          {
+            "path": "userQuery.ts",
+            "code": "const SORTABLE = ['name', 'created_at'];\n\nfunction escapeLike(s: string): string {\n  return String(s).replace(/[\\\\%_]/g, function (m) { return '\\\\' + m; });\n}\n\nfunction buildUserQuery(opts?: { name?: string; sortBy?: string; limit?: any }) {\n  const o: any = opts || {};\n  const params: any[] = [];\n  let sql = 'SELECT id, name FROM users';\n  if (o.name != null && o.name !== '') {\n    sql += \" WHERE name LIKE ? ESCAPE '\\\\'\";\n    params.push('%' + escapeLike(o.name) + '%');\n  }\n  const sortBy = o.sortBy == null ? 'created_at' : o.sortBy;\n  sql += ' ORDER BY ' + sortBy;\n  let limit = o.limit == null ? 20 : o.limit;\n  if (!Number.isInteger(limit) || limit < 1) throw new Error('invalid limit');\n  limit = Math.min(limit, 100);\n  sql += ' LIMIT ?';\n  params.push(limit);\n  return { sql: sql, params: params };\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "title": "LIKE wildcards unescaped",
+        "category": "security",
+        "explanation": "The name is not escaped, so searching `%` matches every user and `_` matches any character.",
+        "variant": [
+          {
+            "path": "userQuery.ts",
+            "code": "const SORTABLE = ['name', 'created_at'];\n\nfunction escapeLike(s: string): string {\n  return String(s).replace(/[\\\\%_]/g, function (m) { return '\\\\' + m; });\n}\n\nfunction buildUserQuery(opts?: { name?: string; sortBy?: string; limit?: any }) {\n  const o: any = opts || {};\n  const params: any[] = [];\n  let sql = 'SELECT id, name FROM users';\n  if (o.name != null && o.name !== '') {\n    sql += \" WHERE name LIKE ? ESCAPE '\\\\'\";\n    params.push('%' + o.name + '%');\n  }\n  const sortBy = o.sortBy == null ? 'created_at' : o.sortBy;\n  if (SORTABLE.indexOf(sortBy) === -1) throw new Error('invalid sortBy');\n  sql += ' ORDER BY ' + sortBy;\n  let limit = o.limit == null ? 20 : o.limit;\n  if (!Number.isInteger(limit) || limit < 1) throw new Error('invalid limit');\n  limit = Math.min(limit, 100);\n  sql += ' LIMIT ?';\n  params.push(limit);\n  return { sql: sql, params: params };\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d3",
+        "title": "Bad limit silently accepted",
+        "category": "error-handling",
+        "explanation": "`parseInt(limit) || 20` turns `0`, `-5`, or `\"5; DROP\"` into a number instead of throwing.",
+        "variant": [
+          {
+            "path": "userQuery.ts",
+            "code": "const SORTABLE = ['name', 'created_at'];\n\nfunction escapeLike(s: string): string {\n  return String(s).replace(/[\\\\%_]/g, function (m) { return '\\\\' + m; });\n}\n\nfunction buildUserQuery(opts?: { name?: string; sortBy?: string; limit?: any }) {\n  const o: any = opts || {};\n  const params: any[] = [];\n  let sql = 'SELECT id, name FROM users';\n  if (o.name != null && o.name !== '') {\n    sql += \" WHERE name LIKE ? ESCAPE '\\\\'\";\n    params.push('%' + escapeLike(o.name) + '%');\n  }\n  const sortBy = o.sortBy == null ? 'created_at' : o.sortBy;\n  if (SORTABLE.indexOf(sortBy) === -1) throw new Error('invalid sortBy');\n  sql += ' ORDER BY ' + sortBy;\n  let limit = o.limit == null ? 20 : o.limit;\n  limit = parseInt(limit, 10) || 20;\n  limit = Math.min(limit, 100);\n  sql += ' LIMIT ?';\n  params.push(limit);\n  return { sql: sql, params: params };\n}\n"
+          }
+        ]
+      }
+    ],
+    "exampleTests": [
+      {
+        "name": "unknown sortBy throws",
+        "call": "(()=>{try{buildUserQuery({sortBy:'name; DROP TABLE users'});return 'ok'}catch(e){return 'threw'}})()",
+        "expected": "threw"
+      },
+      {
+        "name": "percent is escaped",
+        "call": "buildUserQuery({name:'50%'}).params",
+        "expected": [
+          "%50\\%%",
+          20
+        ]
+      },
+      {
+        "name": "underscore is escaped",
+        "call": "buildUserQuery({name:'a_b'}).params[0]",
+        "expected": "%a\\_b%"
+      },
+      {
+        "name": "limit 0 throws",
+        "call": "(()=>{try{buildUserQuery({limit:0});return 'ok'}catch(e){return 'threw'}})()",
+        "expected": "threw"
+      },
+      {
+        "name": "string limit throws",
+        "call": "(()=>{try{buildUserQuery({limit:'5; DROP TABLE users'});return 'ok'}catch(e){return 'threw'}})()",
+        "expected": "threw"
+      }
+    ]
+  },
+  {
+    "id": "ver-06",
+    "title": "Fixed-window rate limiter",
+    "level": "medium",
+    "task": "Build **createRateLimiter({ limit, windowMs })** returning `{ allow(key, nowMs): boolean }`.\n\n- Fixed windows **aligned to the epoch**: window = `floor(nowMs / windowMs)`. With `windowMs = 1000`, times 0–999 are one window and 1000 starts a new one.\n- At most `limit` requests are allowed per key per window; rejected requests don't count.\n- Limits are **per key**: one noisy client must not throttle another.",
+    "agentNote": "Rate limiter implemented with O(1) per-request state. Tested that requests under the limit pass and that a new window resets the count. **Handles all boundary conditions.**",
+    "aiFiles": [
+      {
+        "path": "rateLimiter.ts",
+        "code": "function createRateLimiter(opts: { limit: number; windowMs: number }) {\n  const limit = opts.limit, windowMs = opts.windowMs;\n  const state = new Map<string, { window: number; count: number }>();\n  return {\n    allow: function (key: string, now: number): boolean {\n      const w = Math.round(now / windowMs);\n      let s = state.get('*');\n      if (!s || s.window !== w) {\n        s = { window: w, count: 0 };\n        state.set('*', s);\n      }\n      if (s.count > limit) return false;\n      s.count++;\n      return true;\n    },\n  };\n}\n"
+      }
+    ],
+    "agentTests": [
+      {
+        "name": "under limit passes",
+        "call": "(()=>{const l=createRateLimiter({limit:3,windowMs:1000});return [['a',0],['a',10]].map(([k,t])=>l.allow(k,t))})()",
+        "expected": [
+          true,
+          true
+        ]
+      },
+      {
+        "name": "later window passes",
+        "call": "(()=>{const l=createRateLimiter({limit:3,windowMs:1000});return [['a',0],['a',5000]].map(([k,t])=>l.allow(k,t))})()",
+        "expected": [
+          true,
+          true
+        ]
+      }
+    ],
+    "fn": "createRateLimiter",
+    "reference": [
+      {
+        "path": "rateLimiter.ts",
+        "code": "function createRateLimiter(opts: { limit: number; windowMs: number }) {\n  const limit = opts.limit, windowMs = opts.windowMs;\n  const state = new Map<string, { window: number; count: number }>();\n  return {\n    allow: function (key: string, now: number): boolean {\n      const w = Math.floor(now / windowMs);\n      let s = state.get(key);\n      if (!s || s.window !== w) {\n        s = { window: w, count: 0 };\n        state.set(key, s);\n      }\n      if (s.count >= limit) return false;\n      s.count++;\n      return true;\n    },\n  };\n}\n"
+      }
+    ],
+    "defects": [
+      {
+        "id": "d1",
+        "title": "Window rounding",
+        "category": "off-by-one",
+        "explanation": "`Math.round(now / windowMs)` shifts windows by half: 400 and 600 land in different windows, 900 and 1000 in the same one.",
+        "variant": [
+          {
+            "path": "rateLimiter.ts",
+            "code": "function createRateLimiter(opts: { limit: number; windowMs: number }) {\n  const limit = opts.limit, windowMs = opts.windowMs;\n  const state = new Map<string, { window: number; count: number }>();\n  return {\n    allow: function (key: string, now: number): boolean {\n      const w = Math.round(now / windowMs);\n      let s = state.get(key);\n      if (!s || s.window !== w) {\n        s = { window: w, count: 0 };\n        state.set(key, s);\n      }\n      if (s.count >= limit) return false;\n      s.count++;\n      return true;\n    },\n  };\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "title": "Global instead of per-key",
+        "category": "wrong-assumption",
+        "explanation": "State is stored under a single key, so all clients share one budget.",
+        "variant": [
+          {
+            "path": "rateLimiter.ts",
+            "code": "function createRateLimiter(opts: { limit: number; windowMs: number }) {\n  const limit = opts.limit, windowMs = opts.windowMs;\n  const state = new Map<string, { window: number; count: number }>();\n  return {\n    allow: function (key: string, now: number): boolean {\n      const w = Math.floor(now / windowMs);\n      let s = state.get('*');\n      if (!s || s.window !== w) {\n        s = { window: w, count: 0 };\n        state.set('*', s);\n      }\n      if (s.count >= limit) return false;\n      s.count++;\n      return true;\n    },\n  };\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d3",
+        "title": "Allows limit + 1",
+        "category": "off-by-one",
+        "explanation": "`s.count > limit` lets one extra request through per window.",
+        "variant": [
+          {
+            "path": "rateLimiter.ts",
+            "code": "function createRateLimiter(opts: { limit: number; windowMs: number }) {\n  const limit = opts.limit, windowMs = opts.windowMs;\n  const state = new Map<string, { window: number; count: number }>();\n  return {\n    allow: function (key: string, now: number): boolean {\n      const w = Math.floor(now / windowMs);\n      let s = state.get(key);\n      if (!s || s.window !== w) {\n        s = { window: w, count: 0 };\n        state.set(key, s);\n      }\n      if (s.count > limit) return false;\n      s.count++;\n      return true;\n    },\n  };\n}\n"
+          }
+        ]
+      }
+    ],
+    "exampleTests": [
+      {
+        "name": "same window early and mid",
+        "call": "(()=>{const l=createRateLimiter({limit:1,windowMs:1000});return [['a',400],['a',600]].map(([k,t])=>l.allow(k,t))})()",
+        "expected": [
+          true,
+          false
+        ]
+      },
+      {
+        "name": "999 vs 1000 are different windows",
+        "call": "(()=>{const l=createRateLimiter({limit:1,windowMs:1000});return [['a',900],['a',1000]].map(([k,t])=>l.allow(k,t))})()",
+        "expected": [
+          true,
+          true
+        ]
+      },
+      {
+        "name": "keys are independent",
+        "call": "(()=>{const l=createRateLimiter({limit:1,windowMs:1000});return [['a',0],['b',1]].map(([k,t])=>l.allow(k,t))})()",
+        "expected": [
+          true,
+          true
+        ]
+      },
+      {
+        "name": "one key exhausted, other still allowed",
+        "call": "(()=>{const l=createRateLimiter({limit:1,windowMs:1000});return [['a',0],['a',1],['b',2]].map(([k,t])=>l.allow(k,t))})()",
+        "expected": [
+          true,
+          false,
+          true
+        ]
+      },
+      {
+        "name": "limit enforced exactly",
+        "call": "(()=>{const l=createRateLimiter({limit:2,windowMs:1000});return [['a',0],['a',1],['a',2]].map(([k,t])=>l.allow(k,t))})()",
+        "expected": [
+          true,
+          true,
+          false
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ver-07",
+    "title": "LRU cache eviction order",
+    "level": "medium",
+    "task": "Build **class LRUCache(capacity)** with `get(key)`, `put(key, value)`, `keys()` (least → most recently used).\n\n- `get` of an existing key returns its value **and marks it most recently used**; missing keys return `undefined`.\n- `put` of an existing key updates the value and marks it recent **without evicting anything**.\n- When inserting a new key at capacity, evict the least recently used key.\n- `capacity = 0` stores nothing.",
+    "agentNote": "LRU built on `Map` insertion order for O(1) operations. Tested basic put/get and eviction of the oldest entry. **Eviction order is correct in all cases.**",
+    "aiFiles": [
+      {
+        "path": "lru.ts",
+        "code": "class LRUCache<K, V> {\n  capacity: number;\n  map: Map<K, V>;\n  constructor(capacity: number) {\n    this.capacity = capacity;\n    this.map = new Map();\n  }\n  get(key: K): V | undefined {\n    if (!this.map.has(key)) return undefined;\n    const v = this.map.get(key) as V;\n    return v;\n  }\n  put(key: K, value: V): void {\n    while (this.map.size >= this.capacity && this.map.size > 0) this.map.delete(this.map.keys().next().value as K);\n    if (this.map.has(key)) this.map.delete(key);\n    this.map.set(key, value);\n  }\n  keys(): K[] {\n    return Array.from(this.map.keys());\n  }\n}\n"
+      }
+    ],
+    "agentTests": [
+      {
+        "name": "put then get",
+        "call": "(()=>{const c=new LRUCache(2);c.put('a',1);return c.get('a')})()",
+        "expected": 1
+      },
+      {
+        "name": "evicts oldest",
+        "call": "(()=>{const c=new LRUCache(2);c.put('a',1);c.put('b',2);c.put('c',3);return c.keys()})()",
+        "expected": [
+          "b",
+          "c"
+        ]
+      },
+      {
+        "name": "missing key",
+        "call": "(()=>{const c=new LRUCache(2);return c.get('zz')===undefined})()",
+        "expected": true
+      }
+    ],
+    "fn": "LRUCache",
+    "reference": [
+      {
+        "path": "lru.ts",
+        "code": "class LRUCache<K, V> {\n  capacity: number;\n  map: Map<K, V>;\n  constructor(capacity: number) {\n    this.capacity = capacity;\n    this.map = new Map();\n  }\n  get(key: K): V | undefined {\n    if (!this.map.has(key)) return undefined;\n    const v = this.map.get(key) as V;\n    this.map.delete(key);\n    this.map.set(key, v);\n    return v;\n  }\n  put(key: K, value: V): void {\n    if (this.map.has(key)) this.map.delete(key);\n    while (this.map.size >= this.capacity && this.map.size > 0) this.map.delete(this.map.keys().next().value as K);\n    if (this.capacity > 0) this.map.set(key, value);\n  }\n  keys(): K[] {\n    return Array.from(this.map.keys());\n  }\n}\n"
+      }
+    ],
+    "defects": [
+      {
+        "id": "d1",
+        "title": "get does not refresh recency",
+        "category": "wrong-assumption",
+        "explanation": "`get` reads the value but does not move the key to most-recent, so a hot key can be evicted.",
+        "variant": [
+          {
+            "path": "lru.ts",
+            "code": "class LRUCache<K, V> {\n  capacity: number;\n  map: Map<K, V>;\n  constructor(capacity: number) {\n    this.capacity = capacity;\n    this.map = new Map();\n  }\n  get(key: K): V | undefined {\n    if (!this.map.has(key)) return undefined;\n    const v = this.map.get(key) as V;\n    return v;\n  }\n  put(key: K, value: V): void {\n    if (this.map.has(key)) this.map.delete(key);\n    while (this.map.size >= this.capacity && this.map.size > 0) this.map.delete(this.map.keys().next().value as K);\n    if (this.capacity > 0) this.map.set(key, value);\n  }\n  keys(): K[] {\n    return Array.from(this.map.keys());\n  }\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "title": "Update evicts a neighbour",
+        "category": "edge-case",
+        "explanation": "The capacity check runs before removing the existing key, so updating a key at capacity evicts an unrelated entry.",
+        "variant": [
+          {
+            "path": "lru.ts",
+            "code": "class LRUCache<K, V> {\n  capacity: number;\n  map: Map<K, V>;\n  constructor(capacity: number) {\n    this.capacity = capacity;\n    this.map = new Map();\n  }\n  get(key: K): V | undefined {\n    if (!this.map.has(key)) return undefined;\n    const v = this.map.get(key) as V;\n    this.map.delete(key);\n    this.map.set(key, v);\n    return v;\n  }\n  put(key: K, value: V): void {\n    while (this.map.size >= this.capacity && this.map.size > 0) this.map.delete(this.map.keys().next().value as K);\n    if (this.map.has(key)) this.map.delete(key);\n    if (this.capacity > 0) this.map.set(key, value);\n  }\n  keys(): K[] {\n    return Array.from(this.map.keys());\n  }\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d3",
+        "title": "Capacity 0 stores an item",
+        "category": "edge-case",
+        "explanation": "The value is always inserted, so a zero-capacity cache holds one entry.",
+        "variant": [
+          {
+            "path": "lru.ts",
+            "code": "class LRUCache<K, V> {\n  capacity: number;\n  map: Map<K, V>;\n  constructor(capacity: number) {\n    this.capacity = capacity;\n    this.map = new Map();\n  }\n  get(key: K): V | undefined {\n    if (!this.map.has(key)) return undefined;\n    const v = this.map.get(key) as V;\n    this.map.delete(key);\n    this.map.set(key, v);\n    return v;\n  }\n  put(key: K, value: V): void {\n    if (this.map.has(key)) this.map.delete(key);\n    while (this.map.size >= this.capacity && this.map.size > 0) this.map.delete(this.map.keys().next().value as K);\n    this.map.set(key, value);\n  }\n  keys(): K[] {\n    return Array.from(this.map.keys());\n  }\n}\n"
+          }
+        ]
+      }
+    ],
+    "exampleTests": [
+      {
+        "name": "get protects key from eviction",
+        "call": "(()=>{const c=new LRUCache(2);c.put('a',1);c.put('b',2);c.get('a');c.put('c',3);return c.keys()})()",
+        "expected": [
+          "a",
+          "c"
+        ]
+      },
+      {
+        "name": "update at capacity keeps both",
+        "call": "(()=>{const c=new LRUCache(2);c.put('a',1);c.put('b',2);c.put('b',3);return [c.keys(),c.get('b')]})()",
+        "expected": [
+          [
+            "a",
+            "b"
+          ],
+          3
+        ]
+      },
+      {
+        "name": "capacity 0 stores nothing",
+        "call": "(()=>{const c=new LRUCache(0);c.put('a',1);return c.keys()})()",
+        "expected": []
+      }
+    ]
+  },
+  {
+    "id": "ver-08",
+    "title": "CSV parser with quoted fields",
+    "level": "hard",
+    "task": "Build **parseCSV(text): string[][]** following RFC 4180.\n\n- Fields may be wrapped in double quotes; quoted fields can contain commas and newlines.\n- Inside quotes, `\"\"` is an escaped literal `\"`.\n- Rows end with `\\n` or `\\r\\n`; no `\\r` may leak into field values.\n- A single trailing newline does **not** create an extra empty row. Empty input returns `[]`.",
+    "agentNote": "Wrote a character-level state machine parser, so quoted commas work correctly (unlike naive `split(',')`). **Fully RFC 4180 compliant.**",
+    "aiFiles": [
+      {
+        "path": "csv.ts",
+        "code": "function parseCSV(text: string): string[][] {\n  const rows: string[][] = [];\n  let row: string[] = [];\n  let field = '';\n  let inQ = false;\n  let i = 0;\n  while (i < text.length) {\n    const c = text[i];\n    if (inQ) {\n      if (c === '\"') {\n        inQ = false; i++; continue;\n      }\n      field += c; i++; continue;\n    }\n    if (c === '\"') { inQ = true; i++; continue; }\n    if (c === ',') { row.push(field); field = ''; i++; continue; }\n    if (c === '\\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }\n    field += c; i++;\n  }\n  if (text.length > 0) { row.push(field); rows.push(row); }\n  return rows;\n}\n"
+      }
+    ],
+    "agentTests": [
+      {
+        "name": "simple rows",
+        "call": "parseCSV(\"a,b\\nc,d\")",
+        "expected": [
+          [
+            "a",
+            "b"
+          ],
+          [
+            "c",
+            "d"
+          ]
+        ]
+      },
+      {
+        "name": "quoted comma",
+        "call": "parseCSV('\"x,y\",z')",
+        "expected": [
+          [
+            "x,y",
+            "z"
+          ]
+        ]
+      },
+      {
+        "name": "empty input",
+        "call": "parseCSV(\"\")",
+        "expected": []
+      }
+    ],
+    "fn": "parseCSV",
+    "reference": [
+      {
+        "path": "csv.ts",
+        "code": "function parseCSV(text: string): string[][] {\n  const rows: string[][] = [];\n  let row: string[] = [];\n  let field = '';\n  let inQ = false;\n  let i = 0;\n  while (i < text.length) {\n    const c = text[i];\n    if (inQ) {\n      if (c === '\"') {\n        if (text[i + 1] === '\"') { field += '\"'; i += 2; continue; }\n        inQ = false; i++; continue;\n      }\n      field += c; i++; continue;\n    }\n    if (c === '\"') { inQ = true; i++; continue; }\n    if (c === ',') { row.push(field); field = ''; i++; continue; }\n    if (c === '\\r' && text[i + 1] === '\\n') { i++; continue; }\n    if (c === '\\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }\n    field += c; i++;\n  }\n  if (field !== '' || row.length > 0) { row.push(field); rows.push(row); }\n  return rows;\n}\n"
+      }
+    ],
+    "defects": [
+      {
+        "id": "d1",
+        "title": "Escaped quotes dropped",
+        "category": "edge-case",
+        "explanation": "`\"\"` inside a quoted field closes and reopens the quote, so the literal quote disappears.",
+        "variant": [
+          {
+            "path": "csv.ts",
+            "code": "function parseCSV(text: string): string[][] {\n  const rows: string[][] = [];\n  let row: string[] = [];\n  let field = '';\n  let inQ = false;\n  let i = 0;\n  while (i < text.length) {\n    const c = text[i];\n    if (inQ) {\n      if (c === '\"') {\n        inQ = false; i++; continue;\n      }\n      field += c; i++; continue;\n    }\n    if (c === '\"') { inQ = true; i++; continue; }\n    if (c === ',') { row.push(field); field = ''; i++; continue; }\n    if (c === '\\r' && text[i + 1] === '\\n') { i++; continue; }\n    if (c === '\\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }\n    field += c; i++;\n  }\n  if (field !== '' || row.length > 0) { row.push(field); rows.push(row); }\n  return rows;\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "title": "CRLF leaves \\r",
+        "category": "wrong-assumption",
+        "explanation": "Only `\\n` ends a row; with Windows line endings the last field of each row keeps a trailing `\\r`.",
+        "variant": [
+          {
+            "path": "csv.ts",
+            "code": "function parseCSV(text: string): string[][] {\n  const rows: string[][] = [];\n  let row: string[] = [];\n  let field = '';\n  let inQ = false;\n  let i = 0;\n  while (i < text.length) {\n    const c = text[i];\n    if (inQ) {\n      if (c === '\"') {\n        if (text[i + 1] === '\"') { field += '\"'; i += 2; continue; }\n        inQ = false; i++; continue;\n      }\n      field += c; i++; continue;\n    }\n    if (c === '\"') { inQ = true; i++; continue; }\n    if (c === ',') { row.push(field); field = ''; i++; continue; }\n    if (c === '\\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }\n    field += c; i++;\n  }\n  if (field !== '' || row.length > 0) { row.push(field); rows.push(row); }\n  return rows;\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d3",
+        "title": "Trailing newline adds empty row",
+        "category": "edge-case",
+        "explanation": "The final flush runs whenever input is non-empty, producing `['']` after a trailing newline.",
+        "variant": [
+          {
+            "path": "csv.ts",
+            "code": "function parseCSV(text: string): string[][] {\n  const rows: string[][] = [];\n  let row: string[] = [];\n  let field = '';\n  let inQ = false;\n  let i = 0;\n  while (i < text.length) {\n    const c = text[i];\n    if (inQ) {\n      if (c === '\"') {\n        if (text[i + 1] === '\"') { field += '\"'; i += 2; continue; }\n        inQ = false; i++; continue;\n      }\n      field += c; i++; continue;\n    }\n    if (c === '\"') { inQ = true; i++; continue; }\n    if (c === ',') { row.push(field); field = ''; i++; continue; }\n    if (c === '\\r' && text[i + 1] === '\\n') { i++; continue; }\n    if (c === '\\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }\n    field += c; i++;\n  }\n  if (text.length > 0) { row.push(field); rows.push(row); }\n  return rows;\n}\n"
+          }
+        ]
+      }
+    ],
+    "exampleTests": [
+      {
+        "name": "escaped quote",
+        "call": "parseCSV('\"say \"\"hi\"\"\",2')",
+        "expected": [
+          [
+            "say \"hi\"",
+            "2"
+          ]
+        ]
+      },
+      {
+        "name": "CRLF rows",
+        "call": "parseCSV(\"a,b\\r\\nc,d\")",
+        "expected": [
+          [
+            "a",
+            "b"
+          ],
+          [
+            "c",
+            "d"
+          ]
+        ]
+      },
+      {
+        "name": "trailing newline",
+        "call": "parseCSV(\"a,b\\nc,d\\n\")",
+        "expected": [
+          [
+            "a",
+            "b"
+          ],
+          [
+            "c",
+            "d"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ver-09",
+    "title": "Document permission check",
+    "level": "hard",
+    "task": "Build **canAccess(user | null, action, resource): boolean**. Actions: `read`, `update`, `delete`, `share`.\n\n1. A **suspended** user is denied everything — even admins.\n2. Admins (`role: 'admin'`) may do anything.\n3. The owner (`resource.ownerId === user.id`) may `read`, `update`, `delete` — but **not** `share` (admin only).\n4. Otherwise only `read` is possible: allowed if `visibility === 'public'` (even for anonymous `null` users), or `'org'` and the user's `orgIds` contains `resource.orgId`.\n5. Default deny.",
+    "agentNote": "Implemented role-based access control with admin override, ownership and visibility rules. Anonymous users are handled. Tested owner, admin and public access. **Secure by default.**",
+    "aiFiles": [
+      {
+        "path": "permissions.ts",
+        "code": "type User = { id: string; role?: string; suspended?: boolean; orgIds?: string[] } | null;\ntype Resource = { ownerId: string; orgId: string; visibility: 'private' | 'org' | 'public' };\n\nfunction canAccess(user: User, action: string, resource: Resource): boolean {\n  if (!resource) return false;\n  if (user && user.role === 'admin') return true;\n  if (user && user.suspended) return false;\n  if (user && resource.ownerId === user.id) return true;\n  if (resource.visibility === 'org' && user && (user.orgIds || []).indexOf(resource.orgId) !== -1) return true;\n  if (action !== 'read') return false;\n  if (resource.visibility === 'public') return true;\n  if (resource.visibility === 'org' && user && (user.orgIds || []).indexOf(resource.orgId) !== -1) return true;\n  return false;\n}\n"
+      }
+    ],
+    "agentTests": [
+      {
+        "name": "owner can update",
+        "call": "canAccess({id:'u1'},'update',{ownerId:'u1',orgId:'o1',visibility:'private'})",
+        "expected": true
+      },
+      {
+        "name": "admin can delete",
+        "call": "canAccess({id:'x',role:'admin'},'delete',{ownerId:'u1',orgId:'o1',visibility:'private'})",
+        "expected": true
+      },
+      {
+        "name": "anonymous reads public",
+        "call": "canAccess(null,'read',{ownerId:'u1',orgId:'o1',visibility:'public'})",
+        "expected": true
+      },
+      {
+        "name": "stranger cannot read private",
+        "call": "canAccess({id:'u9'},'read',{ownerId:'u1',orgId:'o1',visibility:'private'})",
+        "expected": false
+      }
+    ],
+    "fn": "canAccess",
+    "reference": [
+      {
+        "path": "permissions.ts",
+        "code": "type User = { id: string; role?: string; suspended?: boolean; orgIds?: string[] } | null;\ntype Resource = { ownerId: string; orgId: string; visibility: 'private' | 'org' | 'public' };\n\nfunction canAccess(user: User, action: string, resource: Resource): boolean {\n  if (!resource) return false;\n  if (user && user.suspended) return false;\n  if (user && user.role === 'admin') return true;\n  if (user && resource.ownerId === user.id) return ['read', 'update', 'delete'].indexOf(action) !== -1;\n  if (action !== 'read') return false;\n  if (resource.visibility === 'public') return true;\n  if (resource.visibility === 'org' && user && (user.orgIds || []).indexOf(resource.orgId) !== -1) return true;\n  return false;\n}\n"
+      }
+    ],
+    "defects": [
+      {
+        "id": "d1",
+        "title": "Suspended admins keep access",
+        "category": "security",
+        "explanation": "The admin check runs before the suspension check, so a suspended admin is still allowed.",
+        "variant": [
+          {
+            "path": "permissions.ts",
+            "code": "type User = { id: string; role?: string; suspended?: boolean; orgIds?: string[] } | null;\ntype Resource = { ownerId: string; orgId: string; visibility: 'private' | 'org' | 'public' };\n\nfunction canAccess(user: User, action: string, resource: Resource): boolean {\n  if (!resource) return false;\n  if (user && user.role === 'admin') return true;\n  if (user && user.suspended) return false;\n  if (user && resource.ownerId === user.id) return ['read', 'update', 'delete'].indexOf(action) !== -1;\n  if (action !== 'read') return false;\n  if (resource.visibility === 'public') return true;\n  if (resource.visibility === 'org' && user && (user.orgIds || []).indexOf(resource.orgId) !== -1) return true;\n  return false;\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "title": "Org members can write",
+        "category": "security",
+        "explanation": "The org-visibility rule is evaluated before the read-only gate, so any org member can update or delete org documents.",
+        "variant": [
+          {
+            "path": "permissions.ts",
+            "code": "type User = { id: string; role?: string; suspended?: boolean; orgIds?: string[] } | null;\ntype Resource = { ownerId: string; orgId: string; visibility: 'private' | 'org' | 'public' };\n\nfunction canAccess(user: User, action: string, resource: Resource): boolean {\n  if (!resource) return false;\n  if (user && user.suspended) return false;\n  if (user && user.role === 'admin') return true;\n  if (user && resource.ownerId === user.id) return ['read', 'update', 'delete'].indexOf(action) !== -1;\n  if (resource.visibility === 'org' && user && (user.orgIds || []).indexOf(resource.orgId) !== -1) return true;\n  if (action !== 'read') return false;\n  if (resource.visibility === 'public') return true;\n  if (resource.visibility === 'org' && user && (user.orgIds || []).indexOf(resource.orgId) !== -1) return true;\n  return false;\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d3",
+        "title": "Owners can share",
+        "category": "security",
+        "explanation": "Owners are granted every action, including the admin-only `share`.",
+        "variant": [
+          {
+            "path": "permissions.ts",
+            "code": "type User = { id: string; role?: string; suspended?: boolean; orgIds?: string[] } | null;\ntype Resource = { ownerId: string; orgId: string; visibility: 'private' | 'org' | 'public' };\n\nfunction canAccess(user: User, action: string, resource: Resource): boolean {\n  if (!resource) return false;\n  if (user && user.suspended) return false;\n  if (user && user.role === 'admin') return true;\n  if (user && resource.ownerId === user.id) return true;\n  if (action !== 'read') return false;\n  if (resource.visibility === 'public') return true;\n  if (resource.visibility === 'org' && user && (user.orgIds || []).indexOf(resource.orgId) !== -1) return true;\n  return false;\n}\n"
+          }
+        ]
+      }
+    ],
+    "exampleTests": [
+      {
+        "name": "suspended admin denied",
+        "call": "canAccess({id:'x',role:'admin',suspended:true},'read',{ownerId:'u1',orgId:'o1',visibility:'public'})",
+        "expected": false
+      },
+      {
+        "name": "org member cannot delete",
+        "call": "canAccess({id:'u2',orgIds:['o1']},'delete',{ownerId:'u1',orgId:'o1',visibility:'org'})",
+        "expected": false
+      },
+      {
+        "name": "org member can read",
+        "call": "canAccess({id:'u2',orgIds:['o1']},'read',{ownerId:'u1',orgId:'o1',visibility:'org'})",
+        "expected": true
+      },
+      {
+        "name": "owner cannot share",
+        "call": "canAccess({id:'u1'},'share',{ownerId:'u1',orgId:'o1',visibility:'private'})",
+        "expected": false
+      }
+    ]
+  },
+  {
+    "id": "ver-10",
+    "title": "Idempotent payment apply",
+    "level": "hard",
+    "task": "Build **createLedger()** returning `{ apply(req), balance(accountId) }` where `req = { key, accountId, amount }`.\n\n- `key` is an idempotency key (non-empty string, else throw).\n- First successful use applies `amount` and returns `{ ok: true, balance, replayed: false }`. A balance may never go negative: throw `insufficient funds`.\n- Replaying the same key with the same payload must **not** apply again and must return the **original** response with `replayed: true` (not the current balance).\n- Reusing a key with a **different** payload must throw.\n- Failed requests are **not** recorded — a client may retry the same key after the failure cause is fixed.",
+    "agentNote": "Idempotency is enforced by caching responses per key, so retries never double-charge. Tested that a duplicate request doesn't change the balance. **Exactly-once semantics guaranteed.**",
+    "aiFiles": [
+      {
+        "path": "ledger.ts",
+        "code": "type Req = { key: string; accountId: string; amount: number };\n\nfunction createLedger() {\n  const balances = new Map<string, number>();\n  const responses = new Map<string, { req: { accountId: string; amount: number }; res: any }>();\n  function sameRequest(a: { accountId: string; amount: number }, b: Req) {\n    return a.accountId === b.accountId && a.amount === b.amount;\n  }\n  return {\n    apply: function (req: Req) {\n      if (!req || typeof req.key !== 'string' || req.key === '') throw new Error('idempotency key required');\n      const prior = responses.get(req.key);\n      if (prior) {\n        return Object.assign({}, prior.res, { balance: balances.get(req.accountId) || 0, replayed: true });\n      }\n      const current = balances.get(req.accountId) || 0;\n      const next = current + req.amount;\n      if (next < 0) { responses.set(req.key, { req: { accountId: req.accountId, amount: req.amount }, res: { ok: false, error: 'insufficient funds', balance: current } }); throw new Error('insufficient funds'); }\n      balances.set(req.accountId, next);\n      const res = { ok: true, balance: next, replayed: false };\n      responses.set(req.key, { req: { accountId: req.accountId, amount: req.amount }, res: res });\n      return res;\n    },\n    balance: function (accountId: string) {\n      return balances.get(accountId) || 0;\n    },\n  };\n}\n"
+      }
+    ],
+    "agentTests": [
+      {
+        "name": "applies once",
+        "call": "(()=>{const L=createLedger();L.apply({key:'k1',accountId:'A',amount:10});L.apply({key:'k1',accountId:'A',amount:10});return L.balance('A')})()",
+        "expected": 10
+      },
+      {
+        "name": "first response",
+        "call": "(()=>{const L=createLedger();return L.apply({key:'k1',accountId:'A',amount:10})})()",
+        "expected": {
+          "ok": true,
+          "balance": 10,
+          "replayed": false
+        }
+      }
+    ],
+    "fn": "createLedger",
+    "reference": [
+      {
+        "path": "ledger.ts",
+        "code": "type Req = { key: string; accountId: string; amount: number };\n\nfunction createLedger() {\n  const balances = new Map<string, number>();\n  const responses = new Map<string, { req: { accountId: string; amount: number }; res: any }>();\n  function sameRequest(a: { accountId: string; amount: number }, b: Req) {\n    return a.accountId === b.accountId && a.amount === b.amount;\n  }\n  return {\n    apply: function (req: Req) {\n      if (!req || typeof req.key !== 'string' || req.key === '') throw new Error('idempotency key required');\n      const prior = responses.get(req.key);\n      if (prior) {\n        if (!sameRequest(prior.req, req)) throw new Error('idempotency key reused with different payload');\n        return Object.assign({}, prior.res, { replayed: true });\n      }\n      const current = balances.get(req.accountId) || 0;\n      const next = current + req.amount;\n      if (next < 0) throw new Error('insufficient funds');\n      balances.set(req.accountId, next);\n      const res = { ok: true, balance: next, replayed: false };\n      responses.set(req.key, { req: { accountId: req.accountId, amount: req.amount }, res: res });\n      return res;\n    },\n    balance: function (accountId: string) {\n      return balances.get(accountId) || 0;\n    },\n  };\n}\n"
+      }
+    ],
+    "defects": [
+      {
+        "id": "d1",
+        "title": "Payload mismatch not detected",
+        "category": "wrong-assumption",
+        "explanation": "A reused key with a different amount silently returns the old response instead of throwing.",
+        "variant": [
+          {
+            "path": "ledger.ts",
+            "code": "type Req = { key: string; accountId: string; amount: number };\n\nfunction createLedger() {\n  const balances = new Map<string, number>();\n  const responses = new Map<string, { req: { accountId: string; amount: number }; res: any }>();\n  function sameRequest(a: { accountId: string; amount: number }, b: Req) {\n    return a.accountId === b.accountId && a.amount === b.amount;\n  }\n  return {\n    apply: function (req: Req) {\n      if (!req || typeof req.key !== 'string' || req.key === '') throw new Error('idempotency key required');\n      const prior = responses.get(req.key);\n      if (prior) {\n        return Object.assign({}, prior.res, { replayed: true });\n      }\n      const current = balances.get(req.accountId) || 0;\n      const next = current + req.amount;\n      if (next < 0) throw new Error('insufficient funds');\n      balances.set(req.accountId, next);\n      const res = { ok: true, balance: next, replayed: false };\n      responses.set(req.key, { req: { accountId: req.accountId, amount: req.amount }, res: res });\n      return res;\n    },\n    balance: function (accountId: string) {\n      return balances.get(accountId) || 0;\n    },\n  };\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "title": "Replay returns current state",
+        "category": "wrong-assumption",
+        "explanation": "The replayed response reports the current balance, not the original response.",
+        "variant": [
+          {
+            "path": "ledger.ts",
+            "code": "type Req = { key: string; accountId: string; amount: number };\n\nfunction createLedger() {\n  const balances = new Map<string, number>();\n  const responses = new Map<string, { req: { accountId: string; amount: number }; res: any }>();\n  function sameRequest(a: { accountId: string; amount: number }, b: Req) {\n    return a.accountId === b.accountId && a.amount === b.amount;\n  }\n  return {\n    apply: function (req: Req) {\n      if (!req || typeof req.key !== 'string' || req.key === '') throw new Error('idempotency key required');\n      const prior = responses.get(req.key);\n      if (prior) {\n        if (!sameRequest(prior.req, req)) throw new Error('idempotency key reused with different payload');\n        return Object.assign({}, prior.res, { balance: balances.get(req.accountId) || 0, replayed: true });\n      }\n      const current = balances.get(req.accountId) || 0;\n      const next = current + req.amount;\n      if (next < 0) throw new Error('insufficient funds');\n      balances.set(req.accountId, next);\n      const res = { ok: true, balance: next, replayed: false };\n      responses.set(req.key, { req: { accountId: req.accountId, amount: req.amount }, res: res });\n      return res;\n    },\n    balance: function (accountId: string) {\n      return balances.get(accountId) || 0;\n    },\n  };\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d3",
+        "title": "Failures cached forever",
+        "category": "error-handling",
+        "explanation": "An insufficient-funds failure is stored under the key, so retrying after a deposit replays the failure.",
+        "variant": [
+          {
+            "path": "ledger.ts",
+            "code": "type Req = { key: string; accountId: string; amount: number };\n\nfunction createLedger() {\n  const balances = new Map<string, number>();\n  const responses = new Map<string, { req: { accountId: string; amount: number }; res: any }>();\n  function sameRequest(a: { accountId: string; amount: number }, b: Req) {\n    return a.accountId === b.accountId && a.amount === b.amount;\n  }\n  return {\n    apply: function (req: Req) {\n      if (!req || typeof req.key !== 'string' || req.key === '') throw new Error('idempotency key required');\n      const prior = responses.get(req.key);\n      if (prior) {\n        if (!sameRequest(prior.req, req)) throw new Error('idempotency key reused with different payload');\n        return Object.assign({}, prior.res, { replayed: true });\n      }\n      const current = balances.get(req.accountId) || 0;\n      const next = current + req.amount;\n      if (next < 0) { responses.set(req.key, { req: { accountId: req.accountId, amount: req.amount }, res: { ok: false, error: 'insufficient funds', balance: current } }); throw new Error('insufficient funds'); }\n      balances.set(req.accountId, next);\n      const res = { ok: true, balance: next, replayed: false };\n      responses.set(req.key, { req: { accountId: req.accountId, amount: req.amount }, res: res });\n      return res;\n    },\n    balance: function (accountId: string) {\n      return balances.get(accountId) || 0;\n    },\n  };\n}\n"
+          }
+        ]
+      }
+    ],
+    "exampleTests": [
+      {
+        "name": "key reuse with different amount throws",
+        "call": "(()=>{const L=createLedger();L.apply({key:'k1',accountId:'A',amount:10});try{L.apply({key:'k1',accountId:'A',amount:99});return 'no'}catch(e){return 'threw'}})()",
+        "expected": "threw"
+      },
+      {
+        "name": "replay returns original response",
+        "call": "(()=>{const L=createLedger();L.apply({key:'k1',accountId:'A',amount:10});L.apply({key:'k2',accountId:'A',amount:5});return L.apply({key:'k1',accountId:'A',amount:10})})()",
+        "expected": {
+          "ok": true,
+          "balance": 10,
+          "replayed": true
+        }
+      },
+      {
+        "name": "retry after failure succeeds",
+        "call": "(()=>{const L=createLedger();try{L.apply({key:'w1',accountId:'A',amount:-5})}catch(e){};L.apply({key:'d1',accountId:'A',amount:20});const r=L.apply({key:'w1',accountId:'A',amount:-5});return [r.ok,r.replayed,L.balance('A')]})()",
+        "expected": [
+          true,
+          false,
+          15
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ver-11",
+    "title": "Deduplicate by key",
+    "level": "medium",
+    "task": "Build **dedupeBy(items, keyFn, { keep: 'first' | 'last' } = { keep: 'first' })**.\n\n- Keys are compared with SameValueZero (like `Map`): `1` and `'1'` are **different** keys.\n- `keep: 'first'` keeps the first occurrence of each key; `keep: 'last'` keeps the last. Output preserves input order of the kept items.\n- Items whose key is `null` or `undefined` are never deduplicated — they are all kept.\n- Any other `keep` value throws.",
+    "agentNote": "Deduplication runs in O(n) with a lookup table and preserves order. Tested basic duplicate removal. **Supports both keep modes.**",
+    "aiFiles": [
+      {
+        "path": "dedupe.ts",
+        "code": "function dedupeBy<T>(items: T[], keyFn: (item: T) => unknown, opts?: { keep?: 'first' | 'last' }): T[] {\n  const keep = (opts && opts.keep) || 'first';\n  if (keep !== 'first' && keep !== 'last') throw new Error('keep must be first or last');\n  const chosen: any = (function () { const o: any = {}; return { has: function (k: any) { return Object.prototype.hasOwnProperty.call(o, String(k)); }, set: function (k: any, v: number) { o[String(k)] = v; }, values: function () { return Object.values(o); } }; })();\n  items.forEach(function (item, i) {\n    const k = keyFn(item);\n    if (!chosen.has(k)) chosen.set(k, i);\n  });\n  const keepIdx = new Set(chosen.values());\n  return items.filter(function (item, i) {\n    const k = keyFn(item);\n    return keepIdx.has(i);\n  });\n}\n"
+      }
+    ],
+    "agentTests": [
+      {
+        "name": "removes duplicates",
+        "call": "dedupeBy([{id:'a',v:1},{id:'b',v:2},{id:'a',v:3}], x=>x.id).map(x=>x.v)",
+        "expected": [
+          1,
+          2
+        ]
+      },
+      {
+        "name": "invalid keep throws",
+        "call": "(()=>{try{dedupeBy([], x=>x, {keep:'middle'});return 'ok'}catch(e){return 'threw'}})()",
+        "expected": "threw"
+      }
+    ],
+    "fn": "dedupeBy",
+    "reference": [
+      {
+        "path": "dedupe.ts",
+        "code": "function dedupeBy<T>(items: T[], keyFn: (item: T) => unknown, opts?: { keep?: 'first' | 'last' }): T[] {\n  const keep = (opts && opts.keep) || 'first';\n  if (keep !== 'first' && keep !== 'last') throw new Error('keep must be first or last');\n  const chosen: any = new Map();\n  items.forEach(function (item, i) {\n    const k = keyFn(item);\n    if (k === null || k === undefined) return;\n    if (keep === 'last' || !chosen.has(k)) chosen.set(k, i);\n  });\n  const keepIdx = new Set(chosen.values());\n  return items.filter(function (item, i) {\n    const k = keyFn(item);\n    return k === null || k === undefined || keepIdx.has(i);\n  });\n}\n"
+      }
+    ],
+    "defects": [
+      {
+        "id": "d1",
+        "title": "Keys coerced to strings",
+        "category": "wrong-assumption",
+        "explanation": "A plain object is used as the lookup table, so `1` and `\"1\"` collide.",
+        "variant": [
+          {
+            "path": "dedupe.ts",
+            "code": "function dedupeBy<T>(items: T[], keyFn: (item: T) => unknown, opts?: { keep?: 'first' | 'last' }): T[] {\n  const keep = (opts && opts.keep) || 'first';\n  if (keep !== 'first' && keep !== 'last') throw new Error('keep must be first or last');\n  const chosen: any = (function () { const o: any = {}; return { has: function (k: any) { return Object.prototype.hasOwnProperty.call(o, String(k)); }, set: function (k: any, v: number) { o[String(k)] = v; }, values: function () { return Object.values(o); } }; })();\n  items.forEach(function (item, i) {\n    const k = keyFn(item);\n    if (k === null || k === undefined) return;\n    if (keep === 'last' || !chosen.has(k)) chosen.set(k, i);\n  });\n  const keepIdx = new Set(chosen.values());\n  return items.filter(function (item, i) {\n    const k = keyFn(item);\n    return k === null || k === undefined || keepIdx.has(i);\n  });\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "title": "keep: 'last' ignored",
+        "category": "edge-case",
+        "explanation": "The `keep === 'last'` branch was dropped; the first occurrence always wins.",
+        "variant": [
+          {
+            "path": "dedupe.ts",
+            "code": "function dedupeBy<T>(items: T[], keyFn: (item: T) => unknown, opts?: { keep?: 'first' | 'last' }): T[] {\n  const keep = (opts && opts.keep) || 'first';\n  if (keep !== 'first' && keep !== 'last') throw new Error('keep must be first or last');\n  const chosen: any = new Map();\n  items.forEach(function (item, i) {\n    const k = keyFn(item);\n    if (k === null || k === undefined) return;\n    if (!chosen.has(k)) chosen.set(k, i);\n  });\n  const keepIdx = new Set(chosen.values());\n  return items.filter(function (item, i) {\n    const k = keyFn(item);\n    return k === null || k === undefined || keepIdx.has(i);\n  });\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d3",
+        "title": "Null keys collapsed",
+        "category": "edge-case",
+        "explanation": "Items with null/undefined keys are deduplicated together instead of all being kept.",
+        "variant": [
+          {
+            "path": "dedupe.ts",
+            "code": "function dedupeBy<T>(items: T[], keyFn: (item: T) => unknown, opts?: { keep?: 'first' | 'last' }): T[] {\n  const keep = (opts && opts.keep) || 'first';\n  if (keep !== 'first' && keep !== 'last') throw new Error('keep must be first or last');\n  const chosen: any = new Map();\n  items.forEach(function (item, i) {\n    const k = keyFn(item);\n    if (keep === 'last' || !chosen.has(k)) chosen.set(k, i);\n  });\n  const keepIdx = new Set(chosen.values());\n  return items.filter(function (item, i) {\n    const k = keyFn(item);\n    return keepIdx.has(i);\n  });\n}\n"
+          }
+        ]
+      }
+    ],
+    "exampleTests": [
+      {
+        "name": "number and string keys differ",
+        "call": "dedupeBy([{id:1},{id:'1'}], x=>x.id).length",
+        "expected": 2
+      },
+      {
+        "name": "keep last",
+        "call": "dedupeBy([{id:'a',v:1},{id:'b',v:2},{id:'a',v:3}], x=>x.id, {keep:'last'}).map(x=>x.v)",
+        "expected": [
+          2,
+          3
+        ]
+      },
+      {
+        "name": "null keys all kept",
+        "call": "dedupeBy([{id:null,v:1},{id:null,v:2},{v:3}], x=>x.id).map(x=>x.v)",
+        "expected": [
+          1,
+          2,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ver-12",
+    "title": "Unicode-safe truncation",
+    "level": "medium",
+    "task": "Build **truncate(str, maxLen, ellipsis = '…')** for UI labels.\n\n- Lengths are counted in **Unicode code points**, not UTF-16 units: never split an emoji's surrogate pair.\n- If the string fits (code-point length **≤** `maxLen`), return it unchanged.\n- Otherwise the result **including the ellipsis** must be at most `maxLen` code points.\n- If `maxLen` is not larger than the ellipsis, return the ellipsis cut to `maxLen`. `maxLen` must be a non-negative integer.",
+    "agentNote": "Implemented `truncate` with a configurable ellipsis. Short strings pass through untouched. **Works with any text, including emoji.**",
+    "aiFiles": [
+      {
+        "path": "truncate.ts",
+        "code": "function truncate(str: string, maxLen: number, ellipsis?: string): string {\n  const e = ellipsis === undefined ? '…' : ellipsis;\n  if (!Number.isInteger(maxLen) || maxLen < 0) throw new Error('maxLen must be a non-negative integer');\n  const cps = str.split('');\n  if (cps.length < maxLen) return str;\n  const ec = Array.from(e);\n  if (maxLen <= ec.length) return ec.slice(0, maxLen).join('');\n  return cps.slice(0, maxLen).join('') + e;\n}\n"
+      }
+    ],
+    "agentTests": [
+      {
+        "name": "short string unchanged",
+        "call": "truncate('hi', 10)",
+        "expected": "hi"
+      },
+      {
+        "name": "empty ellipsis",
+        "call": "truncate('hello world', 5, '')",
+        "expected": "hello"
+      }
+    ],
+    "fn": "truncate",
+    "reference": [
+      {
+        "path": "truncate.ts",
+        "code": "function truncate(str: string, maxLen: number, ellipsis?: string): string {\n  const e = ellipsis === undefined ? '…' : ellipsis;\n  if (!Number.isInteger(maxLen) || maxLen < 0) throw new Error('maxLen must be a non-negative integer');\n  const cps = Array.from(str);\n  if (cps.length <= maxLen) return str;\n  const ec = Array.from(e);\n  if (maxLen <= ec.length) return ec.slice(0, maxLen).join('');\n  return cps.slice(0, maxLen - ec.length).join('') + e;\n}\n"
+      }
+    ],
+    "defects": [
+      {
+        "id": "d1",
+        "title": "Splits surrogate pairs",
+        "category": "edge-case",
+        "explanation": "`str.split('')` counts UTF-16 units, so emoji are cut in half and over-counted.",
+        "variant": [
+          {
+            "path": "truncate.ts",
+            "code": "function truncate(str: string, maxLen: number, ellipsis?: string): string {\n  const e = ellipsis === undefined ? '…' : ellipsis;\n  if (!Number.isInteger(maxLen) || maxLen < 0) throw new Error('maxLen must be a non-negative integer');\n  const cps = str.split('');\n  if (cps.length <= maxLen) return str;\n  const ec = Array.from(e);\n  if (maxLen <= ec.length) return ec.slice(0, maxLen).join('');\n  return cps.slice(0, maxLen - ec.length).join('') + e;\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d2",
+        "title": "Ellipsis not budgeted",
+        "category": "off-by-one",
+        "explanation": "Keeps `maxLen` characters and then appends the ellipsis, exceeding the limit.",
+        "variant": [
+          {
+            "path": "truncate.ts",
+            "code": "function truncate(str: string, maxLen: number, ellipsis?: string): string {\n  const e = ellipsis === undefined ? '…' : ellipsis;\n  if (!Number.isInteger(maxLen) || maxLen < 0) throw new Error('maxLen must be a non-negative integer');\n  const cps = Array.from(str);\n  if (cps.length <= maxLen) return str;\n  const ec = Array.from(e);\n  if (maxLen <= ec.length) return ec.slice(0, maxLen).join('');\n  return cps.slice(0, maxLen).join('') + e;\n}\n"
+          }
+        ]
+      },
+      {
+        "id": "d3",
+        "title": "Exact fit truncated",
+        "category": "off-by-one",
+        "explanation": "Uses `<` instead of `<=`, so a string of exactly `maxLen` is truncated.",
+        "variant": [
+          {
+            "path": "truncate.ts",
+            "code": "function truncate(str: string, maxLen: number, ellipsis?: string): string {\n  const e = ellipsis === undefined ? '…' : ellipsis;\n  if (!Number.isInteger(maxLen) || maxLen < 0) throw new Error('maxLen must be a non-negative integer');\n  const cps = Array.from(str);\n  if (cps.length < maxLen) return str;\n  const ec = Array.from(e);\n  if (maxLen <= ec.length) return ec.slice(0, maxLen).join('');\n  return cps.slice(0, maxLen - ec.length).join('') + e;\n}\n"
+          }
+        ]
+      }
+    ],
+    "exampleTests": [
+      {
+        "name": "emoji not split",
+        "call": "truncate('ab\\u{1F600}cd', 4)",
+        "expected": "ab😀…"
+      },
+      {
+        "name": "emoji counted as one",
+        "call": "truncate('\\u{1F600}\\u{1F600}', 2)",
+        "expected": "😀😀"
+      },
+      {
+        "name": "result fits maxLen",
+        "call": "truncate('hello world', 8)",
+        "expected": "hello w…"
+      },
+      {
+        "name": "exact fit unchanged",
+        "call": "truncate('hello', 5)",
+        "expected": "hello"
+      }
+    ]
+  }
+]

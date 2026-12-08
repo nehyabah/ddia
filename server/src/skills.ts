@@ -107,6 +107,7 @@ export const CHAPTER_SKILLS: Record<number, string[]> = {
   7: ["data.transactions"], 8: ["dist.faults"], 9: ["dist.consistency"], 10: ["data.batch"], 11: ["data.streaming"], 12: ["design.system"],
   13: ["data.modelling", "data.query"], 14: ["dist.replication"], 15: ["dist.partitioning"], 16: ["data.storage", "data.query"], 17: ["data.transactions"], 18: ["data.modelling"],
   19: ["net.transport"], 20: ["net.http"], 21: ["os.processes", "conc.async"], 22: ["os.memory"],
+  23: ["ai.context", "ai.agents", "ai.verification"], 24: ["ai.llm_apps"],
 };
 
 const has = (s: string, ...k: string[]) => k.some((x) => s.includes(x));

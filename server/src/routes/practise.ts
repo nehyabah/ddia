@@ -6,6 +6,7 @@ import { CHAPTER_SKILLS, COMPETENCIES, KIND_SKILLS, SKILLS, codingSkills, design
 import { content, practical } from "./prep.js";
 import { ladder, ladderSkills, prSkills, prs } from "./debugging.js";
 import { CATEGORY_LABEL, repoSkills, repos } from "./repos.js";
+import { ai as aiContent } from "./aipath.js";
 import { proficiency } from "./proficiency.js";
 import { targetCompanies } from "./readiness.js";
 import { chapterLocks } from "./study.js";
@@ -80,6 +81,12 @@ export function allItems(u: number): Item[] {
   for (const p of prs) items.push({ kind: "pr", id: p.id, title: p.title, to: `/pr/${p.id}`, mode: "deep", done: !!rv.get(p.id), level: p.level, skills: prSkills(p) });
   const rps = new Map((db.prepare("SELECT repo_id, solved FROM repo_progress WHERE user_id = ?").all(u) as { repo_id: string; solved: number }[]).map((r) => [r.repo_id, r.solved]));
   for (const r of repos) items.push({ kind: "repo", id: r.id, title: `${CATEGORY_LABEL[r.category] ?? r.category}: ${r.title}`, to: `/repo/${r.id}`, mode: "deep", done: !!rps.get(r.id), level: r.level, skills: repoSkills(r) });
+  const vp = new Map((db.prepare("SELECT ex_id, solved FROM verify_progress WHERE user_id = ?").all(u) as { ex_id: string; solved: number }[]).map((r) => [r.ex_id, r.solved]));
+  for (const v of aiContent.verify) items.push({ kind: "verify", id: v.id, title: v.title, to: `/ai/verify/${v.id}`, mode: "deep", done: !!vp.get(v.id), level: v.level, skills: ["ai.verification", "test.design"] });
+  const sp = new Set((db.prepare("SELECT ref_id FROM ai_grades WHERE user_id = ? AND kind = 'aispec' AND score >= 7").all(u) as { ref_id: string }[]).map((r) => r.ref_id));
+  for (const s of aiContent.specs) items.push({ kind: "aispec", id: s.id, title: s.title, to: `/ai/spec/${s.id}`, mode: "deep", done: sp.has(s.id), level: s.level, skills: ["ai.context", "ai.agents"] });
+  const cp = new Set((db.prepare("SELECT ex_id FROM compare_progress WHERE user_id = ?").all(u) as { ex_id: string }[]).map((r) => r.ex_id));
+  for (const c of aiContent.compares) items.push({ kind: "aicompare", id: c.id, title: c.title, to: `/ai/compare/${c.id}`, mode: "quick", done: cp.has(c.id), level: c.level, skills: ["ai.verification"] });
   items.push({ kind: "behavioral", id: "stories", title: "STAR story bank", to: "/behavioral", mode: "deep", done: false, skills: KIND_SKILLS.story });
   items.push({ kind: "deepdive", id: "deepdive", title: "Project deep dive", to: "/deepdive", mode: "deep", done: false, skills: KIND_SKILLS.project });
   items.push({ kind: "why", id: "whyus", title: "Why this company", to: "/whyus", mode: "deep", done: false, skills: KIND_SKILLS.why });

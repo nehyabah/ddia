@@ -26,7 +26,10 @@ export type Repo = {
 };
 export const repos: Repo[] = [];
 export function loadRepos() {
-  try { repos.splice(0, repos.length, ...JSON.parse(fs.readFileSync(path.join(ROOT, "server", "content", "repos", "repos.json"), "utf8")) as Repo[]); } catch { repos.length = 0; }
+  repos.length = 0;
+  for (const f of ["repos.json", "llm.json"]) {
+    try { repos.push(...(JSON.parse(fs.readFileSync(path.join(ROOT, "server", "content", "repos", f), "utf8")) as Repo[])); } catch { /* optional pack */ }
+  }
   console.log(`[repos] ${repos.length} repository challenges`);
 }
 
@@ -38,11 +41,11 @@ db.exec(`CREATE TABLE IF NOT EXISTS repo_progress (
 
 const CAT_SKILLS: Record<string, string[]> = {
   feature: ["practical.feature"], refactor: ["practical.refactor", "lang.oop"], migration: ["practical.compat", "data.modelling"], auth: ["practical.feature", "design.api"],
-  integration: ["practical.integration", "practical.idempotency"], performance: ["data.query", "os.memory"], compat: ["practical.compat", "design.api"], ambiguous: ["practical.feature", "comm.explain"],
+  integration: ["practical.integration", "practical.idempotency"], performance: ["data.query", "os.memory"], compat: ["practical.compat", "design.api"], ambiguous: ["practical.feature", "comm.explain"], llm: ["ai.llm_apps", "practical.integration"],
 };
 export const repoSkills = (r: Repo) => [...new Set([...(CAT_SKILLS[r.category] ?? ["practical.feature"]), ...(r.skills ?? [])])];
 export const CATEGORY_LABEL: Record<string, string> = {
-  feature: "Feature", refactor: "Refactor", migration: "Migration", auth: "Auth", integration: "Integration", performance: "Performance", compat: "Backwards compatibility", ambiguous: "Ambiguous requirements",
+  feature: "Feature", refactor: "Refactor", migration: "Migration", auth: "Auth", integration: "Integration", performance: "Performance", compat: "Backwards compatibility", ambiguous: "Ambiguous requirements", llm: "AI features",
 };
 
 /* The change summary is reviewed against the weighted rubric; correctness itself comes from the tests. */
