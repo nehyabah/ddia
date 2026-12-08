@@ -99,8 +99,7 @@
         ]
       }
     ],
-    "modelSummary": "Accept payments through a resource-oriented API where every mutating request carries an idempotency key stored atomically with a request fingerprint and final response. Persist intent and attempt before calling the processor, pass attempt ids as processor idempotency references, and model payments as an explicit state machine. Unknown outcomes are resolved by status queries and reconciliation, events leave via an outbox to webhooks and the ledger, and data is sharded by merchant.",
-    "company": "stripe"
+    "modelSummary": "Accept payments through a resource-oriented API where every mutating request carries an idempotency key stored atomically with a request fingerprint and final response. Persist intent and attempt before calling the processor, pass attempt ids as processor idempotency references, and model payments as an explicit state machine. Unknown outcomes are resolved by status queries and reconciliation, events leave via an outbox to webhooks and the ledger, and data is sharded by merchant."
   },
   {
     "id": "stripe-des-02",
@@ -201,8 +200,7 @@
         ]
       }
     ],
-    "modelSummary": "Events are written once via an outbox to a durable log, fanned out into per-endpoint delivery tasks, and delivered by workers that sign payloads (HMAC over timestamp and body) and enforce short timeouts. Failures are rescheduled with exponential backoff and jitter for days, isolated per endpoint with concurrency limits and circuit breakers. Delivery is at-least-once with no ordering guarantee, so receivers dedupe on event id; an events API and resend tooling cover recovery.",
-    "company": "stripe"
+    "modelSummary": "Events are written once via an outbox to a durable log, fanned out into per-endpoint delivery tasks, and delivered by workers that sign payloads (HMAC over timestamp and body) and enforce short timeouts. Failures are rescheduled with exponential backoff and jitter for days, isolated per endpoint with concurrency limits and circuit breakers. Delivery is at-least-once with no ordering guarantee, so receivers dedupe on event id; an events API and resend tooling cover recovery."
   },
   {
     "id": "stripe-des-03",
@@ -302,8 +300,7 @@
         ]
       }
     ],
-    "modelSummary": "An append-only, double-entry ledger where each idempotent transaction consists of entries that sum to zero per currency. Entries are immutable; corrections are reversing entries. Balances are served from snapshots plus recent entries (or running balances), hot accounts are split into sub-accounts, and continuous invariant checks plus reconciliation against external statements detect drift.",
-    "company": "stripe"
+    "modelSummary": "An append-only, double-entry ledger where each idempotent transaction consists of entries that sum to zero per currency. Entries are immutable; corrections are reversing entries. Balances are served from snapshots plus recent entries (or running balances), hot accounts are split into sub-accounts, and continuous invariant checks plus reconciliation against external statements detect drift."
   },
   {
     "id": "stripe-des-04",
@@ -403,8 +400,7 @@
         ]
       }
     ],
-    "modelSummary": "Layered protection: per-account token buckets in a sharded Redis via atomic scripts, concurrency limiters for expensive endpoints, and a fleet-level load shedder that drops low-priority traffic first so payment creation survives incidents. Limits return 429 with retry guidance, SDKs back off with jitter, the limiter fails open, and new limits are dark-launched before enforcement.",
-    "company": "stripe"
+    "modelSummary": "Layered protection: per-account token buckets in a sharded Redis via atomic scripts, concurrency limiters for expensive endpoints, and a fleet-level load shedder that drops low-priority traffic first so payment creation survives incidents. Limits return 429 with retry guidance, SDKs back off with jitter, the limiter fails open, and new limits are dark-launched before enforcement."
   },
   {
     "id": "stripe-des-05",
@@ -504,8 +500,7 @@
         ]
       }
     ],
-    "modelSummary": "Subscriptions reference prices and are renewed by a partitioned scheduler that claims due subscriptions with leases and builds invoices deterministically per (subscription, period), guarded by uniqueness constraints. Proration produces explicit line items, invoices become immutable on finalisation with credit notes for corrections, payments use idempotency keys derived from invoice ids, and dunning retries failures. Usage is ingested via a stream and pre-aggregated per period.",
-    "company": "stripe"
+    "modelSummary": "Subscriptions reference prices and are renewed by a partitioned scheduler that claims due subscriptions with leases and builds invoices deterministically per (subscription, period), guarded by uniqueness constraints. Proration produces explicit line items, invoices become immutable on finalisation with credit notes for corrections, payments use idempotency keys derived from invoice ids, and dunning retries failures. Usage is ingested via a stream and pre-aggregated per period."
   },
   {
     "id": "stripe-des-06",
@@ -605,7 +600,6 @@
         ]
       }
     ],
-    "modelSummary": "Inline fraud scoring combines low-latency precomputed velocity features, an in-process model and merchant rules under a strict timeout with a defined fallback, logging every decision. Payouts are driven by a scheduler that reads available balance from the ledger, reserves funds with ledger entries, creates uniquely keyed payouts and submits them in batches per bank rail; bank returns reverse the entries. Holds and reserves connect risk to payouts.",
-    "company": "stripe"
+    "modelSummary": "Inline fraud scoring combines low-latency precomputed velocity features, an in-process model and merchant rules under a strict timeout with a defined fallback, logging every decision. Payouts are driven by a scheduler that reads available balance from the ledger, reserves funds with ledger entries, creates uniquely keyed payouts and submits them in batches per bank rail; bank returns reverse the entries. Holds and reserves connect risk to payouts."
   }
 ]

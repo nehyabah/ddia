@@ -34,9 +34,9 @@ const DAY = 86400000;
 
 export const readiness = Router();
 
-readiness.get("/readiness", (req, res) => res.json(computeReadiness(req.userId!, req.query.company ? String(req.query.company) : undefined)));
+readiness.get("/readiness", (req, res) => res.json(computeReadiness(req.userId!)));
 
-export function computeReadiness(u: number, company?: string) {
+export function computeReadiness(u: number) {
   const now = Date.now();
   const since = now - 30 * DAY;
 
@@ -176,30 +176,14 @@ export function computeReadiness(u: number, company?: string) {
     areas.push(extra("behavioral", "Behavioural & leadership", 0.9, sig, Math.max(0, ...stories.map((s) => s.updated_at), ...sg.map((x) => x.t)), stories.length * 2 + sg.length * 3, { label: "Work on your stories", to: "/behavioral" }, { questions: nBeh }));
   }
 
-  // Company focus: weights come from your target companies (averaged), or a specific company when asked.
-  const targets = targetCompanies(u);
-  const avgWeights = (ids: string[]) => {
-    const ps = ids.map((id) => content.companies.find((c) => c.id === id)).filter(Boolean) as { weights: Record<string, number> }[];
-    if (!ps.length) return null;
-    const keys = new Set(ps.flatMap((p) => Object.keys(p.weights)));
-    return Object.fromEntries([...keys].map((k) => [k, ps.reduce((s, p) => s + (p.weights[k] ?? 1), 0) / ps.length]));
-  };
-  const cw = (company ? avgWeights([company]) : avgWeights(targets));
-  for (const a of areas) if (cw?.[a.id] != null) a.weight = Math.round(cw[a.id] * 100) / 100;
   const ov = overallFrom(areas);
   const totalEvidence = areas.reduce((s, a) => s + a.evidence, 0);
-  const perCompany = company ? [] : targets.map((id) => {
-    const w = avgWeights([id]) ?? {};
-    const o = overallFrom(areas.map((a) => ({ ...a, weight: w[a.id] ?? a.weight })));
-    return { id, name: content.companies.find((c) => c.id === id)?.name ?? id, overall: o.overall, band: band(o.overall) };
-  });
-
   return {
     overall: ov.overall, uncapped: ov.uncapped, band: band(ov.overall), capped: ov.overall < ov.uncapped,
     confidence: totalEvidence >= 400 ? "high" : totalEvidence >= 100 ? "medium" : "low",
     strongest: [...areas].sort((x, y) => y.score - x.score).slice(0, 2).map((a) => a.label),
     focus: [...areas].sort((x, y) => x.score * (2 - x.weight) - y.score * (2 - y.weight)).slice(0, 3).map((a) => ({ id: a.id, label: a.label, score: a.score, action: a.action })),
-    weights: W, company: company ?? null, targets, perCompany,
+    weights: W,
     areas,
   };
 }
@@ -211,11 +195,6 @@ function overallFrom(areas: { score: number; weight: number }[]) {
   const core = areas.filter((a) => a.weight >= 1);
   const floorArea = core.length ? Math.min(...core.map((a) => a.score)) : 100;
   return { uncapped, overall: Math.min(uncapped, floorArea + 20) };
-}
-
-export function targetCompanies(u: number): string[] {
-  const r = db.prepare("SELECT target_companies t FROM users WHERE id = ?").get(u) as { t: string | null } | undefined;
-  try { return r?.t ? (JSON.parse(r.t) as string[]) : []; } catch { return []; }
 }
 
 function band(s: number) {

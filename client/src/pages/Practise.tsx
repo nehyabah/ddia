@@ -136,27 +136,24 @@ export function PractisePage() {
   );
 }
 
-/** Interview: formats you'll face, mocks, and the optional company layer. */
+/** Interview: formats you'll face, mocks. */
 export function InterviewPage() {
   const tiles: { to: string; title: string; sub: string; icon: string }[] = [
     { to: "/mock", title: "Mock interview", sub: "Timed, mixed formats", icon: "target" },
     { to: "/behavioral", title: "Behavioural", sub: "STAR story bank", icon: "boy" },
     { to: "/deepdive", title: "Project deep dive", sub: "Your strongest project", icon: "file-text" },
     { to: "/design", title: "System design", sub: "System, OOD & API", icon: "chart" },
-    { to: "/whyus", title: "Why us", sub: "And questions to ask", icon: "bulb" },
     { to: "/applications", title: "Applications", sub: "Roles, rounds, reflections", icon: "mail" },
   ];
   return (
     <>
       <h2>Interview</h2>
-      <p className="lede">Interview formats and preparation. Company-specific material is an optional final layer: switch packs on under Companies.</p>
+      <p className="lede">Interview formats and preparation.</p>
       <div className="preptiles">
         {tiles.map((t) => (
           <Link key={t.to} to={t.to} className="preptile"><span className="pt-ic"><Pic name={t.icon} plain /></span><b>{t.title}</b><small>{t.sub}</small></Link>
         ))}
       </div>
-      <h3 className="section-h">Company packs <span className="small muted">optional</span></h3>
-      <Link to="/companies" className="listrow"><span className="lr-t"><b>MongoDB · Microsoft · Stripe</b><small>Loops, values, company-flavoured questions; the MongoDB pack also unlocks its database chapters</small></span><Icon name="arrow" /></Link>
       <Link to="/readiness" className="listrow"><span className="lr-t"><b>Interview readiness (legacy score)</b><small>The older 0–100 score; Progress now tracks real skill levels</small></span><Icon name="arrow" /></Link>
     </>
   );

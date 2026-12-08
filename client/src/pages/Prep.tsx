@@ -18,10 +18,8 @@ export function PrepHome() {
     { to: "/behavioral", title: "Behavioural", sub: "STAR story bank", icon: "boy" },
     { to: "/practical", title: "Practical rounds", sub: "Bug squash & integration", icon: "lock" },
     { to: "/mock", title: "Mock interview", sub: "45 minutes, timed", icon: "target" },
-    { to: "/companies", title: "Companies", sub: "MongoDB · Microsoft · Stripe", icon: "trophy" },
     { to: "/estimation", title: "Estimation", sub: "Back-of-envelope maths", icon: "calender" },
     { to: "/deepdive", title: "Project deep dive", sub: "Your strongest project", icon: "file-text" },
-    { to: "/whyus", title: "Why us", sub: "And questions to ask", icon: "bulb" },
     { to: "/applications", title: "Applications", sub: "Roles, rounds, reflections", icon: "mail" },
   ];
   return (
@@ -37,7 +35,7 @@ export function PrepHome() {
           </Link>
         ))}
       </div>
-      <Link to="/readiness" className="listrow mt-12"><span className="lr-t"><b>Interview readiness</b><small>Your score by area and by company</small></span><Icon name="arrow" /></Link>
+      <Link to="/readiness" className="listrow mt-12"><span className="lr-t"><b>Interview readiness</b><small>Your score by area</small></span><Icon name="arrow" /></Link>
     </>
   );
 }

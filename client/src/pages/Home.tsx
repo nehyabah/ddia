@@ -28,15 +28,14 @@ export function Home() {
   );
 }
 
-/** The reading library: book, databases, networking, OS. Company tracks appear only when their pack is on. */
+/** The reading library: book, databases, networking, OS. */
 export function Library() {
   const nav = useNavigate();
   const { data: chapters } = useLoad(() => api.get<ChapterSummary[]>("/chapters"), []);
-  const { data: packs } = useLoad(() => api.get<{ targets: string[] }>("/me/companies"), []);
-  if (!chapters || !packs) return null;
+  if (!chapters) return null;
   const book = chapters.filter((c) => !c.tag);
   const extra = chapters.filter((c) => c.tag);
-  const groups: [string, string][] = [["NET", "Networking"], ["OS", "Operating systems"], ...(packs.targets.includes("mongodb") ? [["DB", "MongoDB pack"] as [string, string]] : [])];
+  const groups: [string, string][] = [["NET", "Networking"], ["OS", "Operating systems"]];
 
   const node = (c: ChapterSummary) => {
     const cls = c.mastery >= 80 ? "up" : c.mastery > 0 ? "warn" : "";

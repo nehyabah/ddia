@@ -84,8 +84,7 @@
       "Deduplication by id models at-least-once delivery of events",
       "Normalise currency case and trim whitespace",
       "Discuss streaming for large files and how you would surface rejected rows (an error report) in production"
-    ],
-    "company": "stripe"
+    ]
   },
   {
     "id": "stripe-code-02",
@@ -169,8 +168,7 @@
       "A TTL bounds storage; Stripe documents that keys can be pruned after at least 24 hours",
       "In production: insert-if-absent atomically (unique constraint / SETNX) and handle concurrent in-flight requests with a lock or 409",
       "Store the full response, including errors, so replays are identical"
-    ],
-    "company": "stripe"
+    ]
   },
   {
     "id": "stripe-code-03",
@@ -263,8 +261,7 @@
       "Distributed version: atomic Redis Lua script or GCRA for check-and-decrement",
       "Return 429 with Retry-After = ceil((1 - tokens) / rate)",
       "Discuss fail-open vs fail-closed, and separate limits per endpoint or for test vs live mode"
-    ],
-    "company": "stripe"
+    ]
   },
   {
     "id": "stripe-code-04",
@@ -357,8 +354,7 @@
       "Validate-then-apply keeps operations atomic; in a DB, write both entries in one transaction",
       "Real ledgers are append-only entries; balances are derived or cached, never edited in place",
       "Integer minor units; for multi-currency keep balances per currency and model FX as two balanced legs"
-    ],
-    "company": "stripe"
+    ]
   },
   {
     "id": "stripe-code-05",
@@ -459,8 +455,7 @@
       "Stripe documents retrying undelivered live-mode webhooks with exponential backoff for up to about 3 days",
       "Receivers must be idempotent (dedupe on event id) because delivery is at-least-once",
       "In production: a durable queue with per-endpoint scheduling, dead-lettering after max attempts, and alerting/auto-disable for failing endpoints"
-    ],
-    "company": "stripe"
+    ]
   },
   {
     "id": "stripe-code-06",
@@ -531,7 +526,6 @@
       "Floats lose precision (0.1 + 0.2) and beyond 2^53; strings/BigInt/BigDecimal are safe",
       "Sign handling: -5 cents must render as -0.05, not -.05",
       "Display formatting is locale-aware (Intl.NumberFormat) and separate from the storage format"
-    ],
-    "company": "stripe"
+    ]
   }
 ]

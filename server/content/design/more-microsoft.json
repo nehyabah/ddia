@@ -99,8 +99,7 @@
         ]
       }
     ],
-    "modelSummary": "Split file content into content-addressed blocks in blob storage and keep metadata (items, versions, block lists) in a store partitioned by drive. Clients upload changed blocks through resumable sessions, then atomically commit a new version guarded by an eTag; a stale eTag means a conflict, resolved by keeping both copies. Other devices learn of changes through a lightweight push ping followed by a cursor-based delta call against an ordered change journal. Geo-replication, idempotent commits and hash verification protect durability.",
-    "company": "microsoft"
+    "modelSummary": "Split file content into content-addressed blocks in blob storage and keep metadata (items, versions, block lists) in a store partitioned by drive. Clients upload changed blocks through resumable sessions, then atomically commit a new version guarded by an eTag; a stale eTag means a conflict, resolved by keeping both copies. Other devices learn of changes through a lightweight push ping followed by a cursor-based delta call against an ordered change journal. Geo-replication, idempotent commits and hash verification protect durability."
   },
   {
     "id": "ms-des-02",
@@ -200,8 +199,7 @@
         ]
       }
     ],
-    "modelSummary": "Treat presence as soft, in-memory state owned by a partition keyed on userId. Devices heartbeat their state and the owner aggregates them by priority into one user presence. Changes are published through pub/sub to the edge gateways that hold subscribers, and each gateway fans out to its local connections, so upstream subscriptions are aggregated per gateway. TTLs, debouncing and resubscription on failover keep the system cheap and self-healing, at the cost of eventual (seconds-level) accuracy.",
-    "company": "microsoft"
+    "modelSummary": "Treat presence as soft, in-memory state owned by a partition keyed on userId. Devices heartbeat their state and the owner aggregates them by priority into one user presence. Changes are published through pub/sub to the edge gateways that hold subscribers, and each gateway fans out to its local connections, so upstream subscriptions are aggregated per gateway. TTLs, debouncing and resubscription on failover keep the system cheap and self-healing, at the cost of eventual (seconds-level) accuracy."
   },
   {
     "id": "ms-des-03",
@@ -301,8 +299,7 @@
         ]
       }
     ],
-    "modelSummary": "Use a layered architecture: stateless front ends, a partition layer that range-partitions metadata on account|container|blob so prefix listing is a range scan, and a replicated append-only stream layer that writes synchronously across availability zones. Each range has one owning partition server, which gives strong per-blob consistency; a master splits hot ranges and reassigns them on failure, and the new owner replays the log. Per-account throttling isolates tenants. Geo-replication is asynchronous, so cross-region failover has a non-zero RPO.",
-    "company": "microsoft"
+    "modelSummary": "Use a layered architecture: stateless front ends, a partition layer that range-partitions metadata on account|container|blob so prefix listing is a range scan, and a replicated append-only stream layer that writes synchronously across availability zones. Each range has one owning partition server, which gives strong per-blob consistency; a master splits hot ranges and reassigns them on failure, and the new owner replays the log. Per-account throttling isolates tenants. Geo-replication is asynchronous, so cross-region failover has a non-zero RPO."
   },
   {
     "id": "ms-des-04",
@@ -402,8 +399,7 @@
         ]
       }
     ],
-    "modelSummary": "Shard keys into hash slots that map to primary/replica shard pairs, and have smart clients route requests with a versioned slot map. Replication to replicas in other zones is asynchronous, so failover is fast but may lose the last few writes; epochs fence off stale primaries. Hot keys are handled with near caches and replica reads, stampedes with single-flight loading and jittered TTLs, and tenants with quotas. The cache is never the source of truth, which is what makes those relaxed guarantees acceptable.",
-    "company": "microsoft"
+    "modelSummary": "Shard keys into hash slots that map to primary/replica shard pairs, and have smart clients route requests with a versioned slot map. Replication to replicas in other zones is asynchronous, so failover is fast but may lose the last few writes; epochs fence off stale primaries. Hot keys are handled with near caches and replica reads, stampedes with single-flight loading and jittered TTLs, and tenants with quotas. The cache is never the source of truth, which is what makes those relaxed guarantees acceptable."
   },
   {
     "id": "ms-des-05",
@@ -503,8 +499,7 @@
         ]
       }
     ],
-    "modelSummary": "Host agents batch, compress and spill to disk, and send to regional ingestion front ends that write to a durable partitioned log. That log decouples bursty producers from consumers. Stream processors parse, enrich and scrub the data and route it to specialised sinks: a columnar store for logs, a time-series database for metrics, a trace store and a cold blob archive. Alerting evaluates metrics in near real time. Quotas, sampling, rollups and replay from log offsets keep the pipeline affordable and resilient.",
-    "company": "microsoft"
+    "modelSummary": "Host agents batch, compress and spill to disk, and send to regional ingestion front ends that write to a durable partitioned log. That log decouples bursty producers from consumers. Stream processors parse, enrich and scrub the data and route it to specialised sinks: a columnar store for logs, a time-series database for metrics, a trace store and a cold blob archive. Alerting evaluates metrics in near real time. Quotas, sampling, rollups and replay from log offsets keep the pipeline affordable and resilient."
   },
   {
     "id": "ms-des-06",
@@ -604,7 +599,6 @@
         ]
       }
     ],
-    "modelSummary": "Separate a control plane (authoring, validation, approvals and a rollout orchestrator) from a highly available data plane that serves signed, immutable config snapshots through regional caches. Client SDKs read from an in-memory snapshot that is also saved on disk, so a config service outage never breaks running services. The orchestrator moves each version through rings, from internal to canary region to broader waves, with bake times and health gates fed by telemetry, and rolls back automatically by pointing targets at the previous immutable version. An audited kill switch covers emergencies.",
-    "company": "microsoft"
+    "modelSummary": "Separate a control plane (authoring, validation, approvals and a rollout orchestrator) from a highly available data plane that serves signed, immutable config snapshots through regional caches. Client SDKs read from an in-memory snapshot that is also saved on disk, so a config service outage never breaks running services. The orchestrator moves each version through rings, from internal to canary region to broader waves, with bake times and health gates fed by telemetry, and rolls back automatically by pointing targets at the previous immutable version. An audited kill switch covers emergencies."
   }
 ]

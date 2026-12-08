@@ -4,7 +4,6 @@ import { api } from "../api";
 import { useLoad, useProfile } from "../state";
 import { GradeBox } from "../components/GradeBox";
 import { Icon } from "../components/ui";
-import { CompanyChip, CompanyFilter, useCompanyFilter } from "./Companies";
 
 type Story = { id: number; title: string; themes: string[]; situation: string; task: string; action: string; result: string; best: number | null };
 type Q = { id: string; text: string; themes: string[]; level: string; assesses: string; strongSignals: string[]; redFlags: string[]; followUps: string[]; company?: string; value?: string };
@@ -18,12 +17,11 @@ export function BehavioralPage() {
   const [tab, setTab] = useState<"stories" | "questions">("stories");
   const [edit, setEdit] = useState<Story | null>(null);
   const [theme, setTheme] = useState<string>("");
-  const [company, setCompany] = useCompanyFilter();
   const [openQ, setOpenQ] = useState<string | null>(null);
   if (!data) return <div className="center">Loading…</div>;
 
   const covered = new Set(data.stories.flatMap((s) => s.themes));
-  const qs = data.questions.filter((q) => (!theme || q.themes.includes(theme)) && (!company || q.company === company || (company === "general" && !q.company)));
+  const qs = data.questions.filter((q) => (!theme || q.themes.includes(theme)));
   const label = (id: string) => data.themes.find((t) => t.id === id)?.label ?? id;
 
   return (
@@ -58,7 +56,6 @@ export function BehavioralPage() {
 
       {tab === "questions" && (
         <>
-          <CompanyFilter value={company} onChange={setCompany} />
           <select className="field" value={theme} onChange={(e) => setTheme(e.target.value)} style={{ marginBottom: 10 }}>
             <option value="">All themes</option>
             {data.themes.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
@@ -71,7 +68,6 @@ export function BehavioralPage() {
                 <div key={q.id} className={`panel qrow ${openQ === q.id ? "open" : ""}`}>
                   <button className="qrow-h" onClick={() => setOpenQ(openQ === q.id ? null : q.id)}>
                     <span className="lr-t"><b>{q.text}</b><small>{q.themes.map(label).join(" · ")}{q.value ? ` · ${q.value}` : ""}{link?.best_score != null ? ` · best ${link.best_score}/10` : story ? " · story linked" : ""}</small></span>
-                    <CompanyChip id={q.company ?? null} />
                   </button>
                   {openQ === q.id && <QuestionDetail q={q} stories={data.stories} story={story} onChange={reload} />}
                 </div>

@@ -6,7 +6,6 @@ import { Editor, runWorker } from "../components/Editor";
 import { Prose } from "../components/CodeView";
 import { Icon } from "../components/ui";
 import { Assistant } from "../components/Assistant";
-import { CompanyChip, CompanyFilter, useCompanyFilter } from "./Companies";
 
 type Item = { id: string; due?: boolean; box?: number; pattern?: string | null; company: string | null; title: string; level: string; topic: string; solved: boolean; attempts: number; bestPassed: number; total: number; javaScore: number | null };
 type Problem = {
@@ -18,9 +17,8 @@ type Run = { results: { name: string; ok: boolean; got?: string; expected: strin
 
 export function CodingList() {
   const { data } = useLoad(() => api.get<Item[]>("/coding"), []);
-  const [company, setCompany] = useCompanyFilter();
   if (!data) return <div className="center">Loading…</div>;
-  const list = data.filter((d) => !company || d.company === company || (company === "general" && !d.company));
+  const list = data;
   const due = data.filter((d) => d.due);
   const solved = data.filter((d) => d.solved).length;
   return (
@@ -38,12 +36,10 @@ export function CodingList() {
           ))}
         </div>
       </>)}
-      <CompanyFilter value={company} onChange={setCompany} />
       <div className="list">
         {list.map((d) => (
           <Link key={d.id} to={`/coding/${d.id}`} className="listrow">
             <span className="lr-t"><b>{d.title}</b><small><span className={`lvl ${d.level}`}>{d.level}</span> · {d.pattern ?? d.topic}{d.solved && !d.due && d.box ? ` · review ${d.box}/6` : ""}{d.attempts && !d.solved ? ` · ${d.bestPassed}/${d.total} tests` : ""}</small></span>
-            <CompanyChip id={d.company} />
             {d.solved ? <span className="donemark"><Icon name="check" size={13} /></span> : <Icon name="arrow" />}
           </Link>
         ))}

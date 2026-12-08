@@ -58,8 +58,7 @@
       "Handles a node being its own ancestor by returning early on match",
       "Mention BST variant (walk by value) and parent-pointer variant (ancestor set)",
       "Discuss recursion depth on skewed trees; iterative with parent map if needed"
-    ],
-    "company": "microsoft"
+    ]
   },
   {
     "id": "ms-code-02",
@@ -141,8 +140,7 @@
       "Recursive or iterative token consumption with a shared index/queue",
       "Alternative BFS level-order encoding; trim trailing nulls",
       "Discuss recursion depth limits for very deep trees and versioning the wire format"
-    ],
-    "company": "microsoft"
+    ]
   },
   {
     "id": "ms-code-03",
@@ -208,8 +206,7 @@
       "Mark visited on enqueue",
       "8-directional neighbours",
       "Mention A* with Chebyshev heuristic as an optimisation"
-    ],
-    "company": "microsoft"
+    ]
   },
   {
     "id": "ms-code-04",
@@ -270,8 +267,7 @@
       "Base row/column initialised to indices",
       "Space optimisation to O(min(m,n))",
       "Can reconstruct the edit script by backtracking a full table"
-    ],
-    "company": "microsoft"
+    ]
   },
   {
     "id": "ms-code-05",
@@ -332,8 +328,7 @@
       "Sentinel for unreachable amounts, guard against overflow in Java",
       "Amount 0 returns 0",
       "BFS over amounts is an equivalent alternative"
-    ],
-    "company": "microsoft"
+    ]
   },
   {
     "id": "ms-code-06",
@@ -409,8 +404,7 @@
       "Clamp on overflow, detected during accumulation",
       "Avoid returning -0 in JS",
       "In Java use long or pre-check MAX/10 to avoid overflow"
-    ],
-    "company": "microsoft"
+    ]
   },
   {
     "id": "ms-code-07",
@@ -499,8 +493,7 @@
       "In-place reversal with prev initialised to groupNext",
       "Reconnect: groupPrev.next = kth, advance groupPrev to old first",
       "O(1) extra space; recursive version uses O(n/k) stack"
-    ],
-    "company": "microsoft"
+    ]
   },
   {
     "id": "ms-code-08",
@@ -601,7 +594,6 @@
       "Handle empty input",
       "Alternative: direction vector with visited markers",
       "Each element visited exactly once"
-    ],
-    "company": "microsoft"
+    ]
   }
 ]

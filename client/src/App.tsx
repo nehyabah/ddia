@@ -19,7 +19,6 @@ import { ReadinessPage } from "./pages/Readiness";
 import { DesignList, DesignPlay } from "./pages/Design";
 import { CodingList, CodingPlay } from "./pages/Coding";
 import { BehavioralPage } from "./pages/Behavioral";
-import { CompaniesPage, CompanyPage } from "./pages/Companies";
 import { MockPage, PrepHome } from "./pages/Prep";
 import { CommitmentPage } from "./pages/Commitment";
 import { PracticalList, PracticalPlay } from "./pages/Practical";
@@ -29,7 +28,7 @@ import { InterviewPage, PractisePage } from "./pages/Practise";
 import { DebugList, DebugPlay, PRList, PRReview } from "./pages/Debug";
 import { RepoList, RepoPlay } from "./pages/Repo";
 import { AiHub, ComparePlay, SpecPlay, VerifyPlay } from "./pages/AiPath";
-import { ApplicationsPage, DeepDivePage, EstimationList, EstimationPlay, RoadmapPage, WhyUsPage } from "./pages/Career";
+import { ApplicationsPage, DeepDivePage, EstimationList, EstimationPlay, RoadmapPage } from "./pages/Career";
 
 type NavItem = { to: string; label: string; icon: IconName; badge?: number; end?: boolean; desktopOnly?: boolean; mobileOnly?: boolean; match?: string[] };
 
@@ -42,7 +41,7 @@ function Shell() {
   const items: NavItem[] = [
     { to: "/", label: "Today", icon: "home", end: true, match: ["/review", "/commitment"], badge: profile.dueCount },
     { to: "/practise", label: "Practise", icon: "code", match: ["/chapter", "/coding", "/practical", "/estimation", "/prep", "/debug", "/pr", "/repos", "/repo", "/ai"] },
-    { to: "/interview", label: "Interview", icon: "brief", match: ["/mock", "/behavioral", "/deepdive", "/design", "/whyus", "/companies", "/applications", "/readiness"] },
+    { to: "/interview", label: "Interview", icon: "brief", match: ["/mock", "/behavioral", "/deepdive", "/design", "/applications", "/readiness"] },
     { to: "/progress", label: "Progress", icon: "chart", match: ["/stats", "/report", "/history", "/roadmap"] },
     { to: "/notes", label: "Notes", icon: "notes", desktopOnly: true },
     { to: "/search", label: "Search", icon: "search", desktopOnly: true },
@@ -139,7 +138,6 @@ export function App() {
           <Route path="/roadmap" element={<RoadmapPage />} />
           <Route path="/applications" element={<ApplicationsPage />} />
           <Route path="/deepdive" element={<DeepDivePage />} />
-          <Route path="/whyus" element={<WhyUsPage />} />
           <Route path="/estimation" element={<EstimationList />} />
           <Route path="/estimation/:id" element={<EstimationPlay />} />
           <Route path="/practical" element={<PracticalList />} />
@@ -150,8 +148,6 @@ export function App() {
           <Route path="/coding/:id" element={<CodingPlay />} />
           <Route path="/behavioral" element={<BehavioralPage />} />
           <Route path="/mock" element={<MockPage />} />
-          <Route path="/companies" element={<CompaniesPage />} />
-          <Route path="/companies/:id" element={<CompanyPage />} />
           <Route path="/stats" element={<StatsPage />} />
             <Route path="/notes" element={<NotesPage />} />
             <Route path="/search" element={<SearchPage />} />

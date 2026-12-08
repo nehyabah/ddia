@@ -235,7 +235,7 @@ export function InterviewSettings() {
           : <button type="button" className="ghost" onClick={enablePush} disabled={push.busy}><Icon name="bolt" />Turn on reminders</button>)
           : <span className="small muted">On iPhone, add the app to your Home Screen to get reminders.</span>}
       </div>
-      <p className="small muted">Reminders come once a day at that time: reviews due, a streak at risk, or what’s left on today’s plan. <Link to="/companies">Target companies →</Link></p>
+      <p className="small muted">Reminders come once a day at that time: reviews due, a streak at risk, or what’s left on today’s plan.</p>
     </form>
   );
 }
@@ -259,7 +259,7 @@ function VoiceSettings() {
 
 function LearningSetup() {
   const { toast } = useProfile();
-  const [p, setP] = useState<{ track: string; weeklyHours: number; lang: string; tracks: { id: string; name: string }[]; packs: string[] } | null>(null);
+  const [p, setP] = useState<{ track: string; weeklyHours: number; lang: string; tracks: { id: string; name: string }[] } | null>(null);
   useEffect(() => { api.get<typeof p>("/me/prefs").then(setP).catch(() => {}); }, []);
   if (!p) return null;
   async function save(e: FormEvent) {
@@ -277,7 +277,7 @@ function LearningSetup() {
       <select id="lng" className="field" value={p.lang} onChange={(e) => setP({ ...p, lang: e.target.value })}>
         <option value="ts">TypeScript (recommended)</option><option value="js">JavaScript</option>
       </select>
-      <p className="small muted">Your target study split by competency is on <Link to="/progress">Progress</Link>. Company packs: {p.packs.length ? p.packs.join(", ") : "none"} · <Link to="/companies">change</Link>.</p>
+      <p className="small muted">Your target study split by competency is on <Link to="/progress">Progress</Link>.</p>
       <button className="primary">Save</button>
     </form>
   );

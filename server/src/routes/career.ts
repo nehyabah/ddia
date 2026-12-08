@@ -5,7 +5,7 @@ import { ROOT, db } from "../db.js";
 import { HttpError, str } from "../http.js";
 import { BADGES, addXP, dueCount, localDay, masteryByChapter } from "../progress.js";
 import { onGraded, registerReference } from "./ai.js";
-import { codingDue, content } from "./prep.js";
+import { codingDue } from "./prep.js";
 import { computeReadiness } from "./readiness.js";
 
 /* ============================================================
@@ -19,12 +19,11 @@ const C = path.join(ROOT, "server", "content");
 const load = <T,>(f: string, d: T): T => { try { return JSON.parse(fs.readFileSync(path.join(C, f), "utf8")) as T; } catch { return d; } };
 
 type DDSection = { key: string; title: string; prompt: string; tips: string[]; keyPoints: string[] };
-type DeepDive = { sections: DDSection[]; probes: { id: string; q: string; section: string; why: string }[];
-  companies: Record<string, { why: { prompt: string; keyPoints: string[] }; askThem: { group: string; q: string }[] }> };
+type DeepDive = { sections: DDSection[]; probes: { id: string; q: string; section: string; why: string }[] };
 type Drill = { id: string; title: string; level: string; topic: string; company?: string; prompt: string; unit: string; answer: number; tolerance: number; steps: string[]; assumptions: string[]; takeaway: string };
 type Estimation = { reference: { group: string; items: [string, string][] }[]; drills: Drill[] };
 
-let deep: DeepDive = { sections: [], probes: [], companies: {} };
+let deep: DeepDive = { sections: [], probes: [] };
 let est: Estimation = { reference: [], drills: [] };
 export function loadCareer() {
   deep = load<DeepDive>("deepdive.json", deep);
@@ -84,14 +83,6 @@ registerReference("probe", (id) => {
     reference: `Strong answers show:\n${(s?.keyPoints ?? []).map((k) => `- ${k}`).join("\n")}\nJudge directness, ownership and specifics; do not invent project facts.`,
   };
 });
-registerReference("why", (id) => {
-  const c = deep.companies[id];
-  if (!c) throw new HttpError(404, "No such company");
-  return {
-    question: `${c.why.prompt} (senior engineering candidate). Judge specificity: generic flattery scores low; concrete product/engineering reasons tied to the candidate's own experience score high.`,
-    reference: `A strong answer touches:\n${c.why.keyPoints.map((k) => `- ${k}`).join("\n")}`,
-  };
-});
 onGraded("project", (u, id, score) => {
   db.prepare(`INSERT INTO project_doc (user_id, section, best_score, updated_at) VALUES (?, ?, ?, ?)
     ON CONFLICT(user_id, section) DO UPDATE SET best_score = MAX(COALESCE(best_score, 0), excluded.best_score), updated_at = excluded.updated_at`).run(u, id, score, Date.now());
@@ -113,12 +104,6 @@ career.put("/deepdive/:section", (req, res) => {
   db.prepare(`INSERT INTO project_doc (user_id, section, text, updated_at) VALUES (?, ?, ?, ?)
     ON CONFLICT(user_id, section) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at`).run(req.userId, key, text, Date.now());
   res.json({ ok: true });
-});
-
-/* ---------------- why us + questions to ask ---------------- */
-career.get("/whyus", (req, res) => {
-  const best = new Map((db.prepare("SELECT ref_id, MAX(score) s FROM ai_grades WHERE user_id = ? AND kind = 'why' GROUP BY ref_id").all(req.userId) as { ref_id: string; s: number }[]).map((r) => [r.ref_id, r.s]));
-  res.json(Object.entries(deep.companies).map(([id, c]) => ({ id, name: content.companies.find((x) => x.id === id)?.name ?? id, prompt: c.why.prompt, askThem: c.askThem, best: best.get(id) ?? null })));
 });
 
 /* ---------------- estimation drills ---------------- */
@@ -222,10 +207,8 @@ function metrics(u: number) {
   const chOk = (ids: number[]) => ids.filter((id) => (m.get(id) ?? 0) >= 80).length;
   const one = (sql: string, ...p: (string | number)[]) => ((db.prepare(sql).get(u, ...p) as { n: number } | undefined)?.n ?? 0);
   const safe = (f: () => number) => { try { return f(); } catch { return 0; } };
-  let picked: string[] = [];
-  try { const t = (db.prepare("SELECT target_companies t FROM users WHERE id = ?").get(u) as { t: string | null }).t; picked = t ? JSON.parse(t) : []; } catch { /* no column yet */ }
   return {
-    chOk, mastery: (id: number) => m.get(id) ?? 0, targets: picked.length, mongoPack: picked.includes("mongodb"),
+    chOk, mastery: (id: number) => m.get(id) ?? 0,
     coding: safe(() => one("SELECT COUNT(*) n FROM coding_progress WHERE user_id = ? AND solved = 1")),
     designPrompts: safe(() => one(`SELECT COUNT(*) n FROM (SELECT prompt_id FROM design_progress WHERE user_id = ? GROUP BY prompt_id HAVING SUM(best_score >= 7) >= 5)`)),
     practical: safe(() => one("SELECT COUNT(*) n FROM practical_progress WHERE user_id = ? AND solved = 1")),
@@ -237,7 +220,6 @@ function metrics(u: number) {
     specs: safe(() => one("SELECT COUNT(DISTINCT ref_id) n FROM ai_grades WHERE user_id = ? AND kind = 'aispec' AND score >= 7")),
     stories: safe(() => one("SELECT COUNT(*) n FROM stories WHERE user_id = ? AND best_score >= 7")),
     deepdive: safe(() => one("SELECT COUNT(*) n FROM project_doc WHERE user_id = ? AND best_score >= 7")),
-    why: safe(() => one("SELECT COUNT(DISTINCT ref_id) n FROM ai_grades WHERE user_id = ? AND kind = 'why' AND score >= 7")),
     estimation: safe(() => one("SELECT COUNT(*) n FROM est_progress WHERE user_id = ? AND solved = 1")),
     mocks: safe(() => one("SELECT COUNT(*) n FROM mock_sessions WHERE user_id = ? AND finished_at IS NOT NULL")),
     goodMocks: safe(() => one("SELECT COUNT(*) n FROM mock_sessions WHERE user_id = ? AND finished_at IS NOT NULL AND total >= 70")),
@@ -245,7 +227,7 @@ function metrics(u: number) {
   };
 }
 
-const CH_NAME: Record<number, string> = { 19: "Networking I", 20: "Networking II", 21: "OS I", 22: "OS II", 13: "MongoDB DB", 14: "MongoDB DB2", 15: "MongoDB DB3", 16: "MongoDB DB4", 17: "MongoDB DB5", 18: "MongoDB DB6", 23: "AI1", 24: "AI2" };
+const CH_NAME: Record<number, string> = { 19: "Networking I", 20: "Networking II", 21: "OS I", 22: "OS II", 23: "AI1", 24: "AI2" };
 const chName = (id: number) => CH_NAME[id] ?? `DDIA Ch ${id}`;
 const chRange = (ids: number[]) => {
   if (ids.length === 1) return chName(ids[0]);
@@ -272,10 +254,7 @@ function months(u: number): Month[] {
   const deep = (n: number) => c("Deep-dive sections ≥7", x.deepdive, n, "/deepdive");
   const mocks = (n: number) => c("Mock interviews", x.mocks, n, "/mock");
   const good = (n: number) => c("Mocks scoring 70+", x.goodMocks, n, "/mock");
-  const why = (n: number) => c("'Why us' answers ≥7", x.why, n, "/whyus");
   const apps = (n: number) => c("Applications sent", x.apps, n, "/applications");
-  // MongoDB reading only when that company pack is on.
-  const mongoCh = (ids: number[]) => (x.mongoPack ? [ch(ids)] : []);
   const w = (n: number, title: string, checks: Check[]): Week => ({ n, title, checks });
 
   return [
@@ -293,9 +272,9 @@ function months(u: number): Month[] {
     ] },
     { n: 3, phase: "Depth", title: "Distributed systems & design", target: 45, focus: ["DDIA chapters 7-9", "System design", "Code review"], weeks: [
       w(9, "Transactions", [ch([7]), design(1), coding(28), prs(2)]),
-      w(10, "Distributed trouble", [ch([7, 8]), design(2), coding(31), prs(4), ...mongoCh([13])]),
-      w(11, "Consensus", [ch([7, 8, 9]), design(3), coding(35), est(17), ...mongoCh([13, 14])]),
-      w(12, "Design fluency", [ch([7, 8, 9]), design(4), coding(38), est(20), prs(6), ...mongoCh([13, 14])]),
+      w(10, "Distributed trouble", [ch([7, 8]), design(2), coding(31), prs(4)]),
+      w(11, "Consensus", [ch([7, 8, 9]), design(3), coding(35), est(17)]),
+      w(12, "Design fluency", [ch([7, 8, 9]), design(4), coding(38), est(20), prs(6)]),
     ] },
     { n: 4, phase: "Depth", title: "Real codebases & AI-assisted work", target: 60, focus: ["DDIA chapters 10-12", "Practical rounds & repositories", "AI-assisted engineering"], weeks: [
       w(13, "Batch", [ch([10]), practical(2), repos(1), ladder(7)]),
@@ -305,13 +284,13 @@ function months(u: number): Month[] {
     ] },
     { n: 5, phase: "Interview mode", title: "Stories, deep dive & mocks", target: 72, focus: ["Behavioural stories", "Project deep dive", "First mocks"], weeks: [
       w(17, "Your stories", [stories(2), deep(2), mocks(1), compare(3)]),
-      w(18, "Your project", [stories(4), deep(4), why(1), specs(2)]),
-      w(19, "Under pressure", [stories(6), deep(6), mocks(3), why(2), apps(1)]),
-      w(20, "Interview-ready", [stories(8), deep(8), mocks(4), why(3), apps(3)]),
+      w(18, "Your project", [stories(4), deep(4), specs(2)]),
+      w(19, "Under pressure", [stories(6), deep(6), mocks(3), apps(1)]),
+      w(20, "Interview-ready", [stories(8), deep(8), mocks(4), apps(3)]),
     ] },
-    { n: 6, phase: "Interview mode", title: "Peak & apply", target: 82, focus: ["Company-specific prep", "Mocks twice a week", "Interviews"], weeks: [
-      w(21, "Pick targets", [c("Target companies chosen", x.targets, 1, "/companies"), good(1), coding(45), ...mongoCh([15, 16])]),
-      w(22, "Apply", [good(3), coding(50), apps(4), ...mongoCh([15, 16, 17, 18])]),
+    { n: 6, phase: "Interview mode", title: "Peak & apply", target: 82, focus: ["Mocks twice a week", "Applications", "Interviews"], weeks: [
+      w(21, "Mock season", [mocks(6), good(1), coding(45)]),
+      w(22, "Apply", [good(3), coding(50), apps(4)]),
       w(23, "Sharpen", [good(4), coding(55), design(10), ladder(10)]),
       w(24, "Peak", [good(6), coding(60), design(12), apps(6)]),
     ] },
@@ -383,8 +362,7 @@ export function nextStep(u: number) {
   const wk = r.thisWeek;
   const VERB: [string, string][] = [["/chapter", "Study"], ["/coding", "Solve a coding problem"], ["/estimation", "Do an estimation drill"], ["/debug", "Climb the debugging ladder"],
     ["/pr", "Review a pull request"], ["/design", "Practise a design"], ["/practical", "Do a practical round"], ["/repos", "Take on a repository challenge"], ["/ai", "AI-assisted practice"],
-    ["/behavioral", "Work on a STAR story"], ["/deepdive", "Write up your project"], ["/mock", "Do a mock interview"], ["/whyus", "Answer 'why us'"], ["/applications", "Send an application"],
-    ["/companies", "Choose target companies"]];
+    ["/behavioral", "Work on a STAR story"], ["/deepdive", "Write up your project"], ["/mock", "Do a mock interview"], ["/applications", "Send an application"]];
   const verb = (c: Check) => { const v = VERB.find(([p]) => c.to.startsWith(p))?.[1]; return v === "Study" ? `Study ${c.label.replace(/ at 80%$/, "")}` : v ?? c.label; };
   const pick = (c: Check, sub: string) => ({ kind: "goal", label: verb(c), to: c.to, sub, goal: c });
   const now = open(wk.checks)[0];
@@ -395,15 +373,13 @@ export function nextStep(u: number) {
   if (after) { const c = open(after.checks)[0]; return pick(c, `Week ${wk.n} done. Head start on week ${after.n}: ${c.have}/${c.need}`); }
   return { kind: "done", label: "Practise", to: "/practise", sub: "Every roadmap goal is done. Keep your skills sharp.", goal: null };
 }
-/** First-run setup: interview date (or the default six months) and target companies, then the roadmap starts today. */
+/** First-run setup: interview date (or the default six months), then the roadmap starts today. */
 career.post("/onboarding", (req, res) => {
   const date = req.body?.date ? String(req.body.date) : null;
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new HttpError(400, "Date must be YYYY-MM-DD");
   if (date && date <= localDay()) throw new HttpError(400, "Pick a date in the future");
-  const raw: unknown[] = Array.isArray(req.body?.companies) ? req.body.companies : [];
-  const companies = raw.filter((x): x is string => typeof x === "string" && content.companies.some((c) => c.id === x));
-  db.prepare("UPDATE users SET interview_date = ?, target_companies = ?, prep_start = ?, onboarded_at = ? WHERE id = ?")
-    .run(date, JSON.stringify(companies), localDay(), Date.now(), req.userId);
+  db.prepare("UPDATE users SET interview_date = ?, prep_start = ?, onboarded_at = ? WHERE id = ?")
+    .run(date, localDay(), Date.now(), req.userId);
   res.json(roadmap(req.userId!));
 });
 career.get("/next", (req, res) => res.json(nextStep(req.userId!)));

@@ -12,7 +12,7 @@ type AreaR = {
 export type Readiness = {
   overall: number; uncapped: number; band: string; capped: boolean; confidence: "low" | "medium" | "high";
   strongest: string[]; focus: { id: string; label: string; score: number; action: { label: string; to: string } }[];
-  weights: Record<keyof Signals, number>; areas: AreaR[]; targets?: string[]; perCompany?: { id: string; name: string; overall: number; band: string }[];
+  weights: Record<keyof Signals, number>; areas: AreaR[];
 };
 
 const COLS: { k: keyof Signals; label: string; short: string; help: string }[] = [
@@ -73,17 +73,6 @@ export function ReadinessPage() {
         </div>
       </section>
 
-      {data.perCompany && data.perCompany.length > 0 && (
-        <div className="cogrid">
-          {data.perCompany.map((c) => (
-            <Link key={c.id} to={`/companies/${c.id}`} className="panel cobox">
-              <Ring value={c.overall} size={52} stroke={5} color={tone(c.overall)}>{c.overall}</Ring>
-              <span><b>{c.name}</b><small>{c.band}</small></span>
-            </Link>
-          ))}
-        </div>
-      )}
-      {(!data.targets || data.targets.length === 0) && <Link to="/companies" className="listrow mb-12"><span className="lr-t"><b>Choose your target companies</b><small>Weights the score by what MongoDB, Microsoft or Stripe emphasise</small></span><Icon name="arrow" /></Link>}
       <Trend />
 
       <h3 className="section-h">Focus next</h3>

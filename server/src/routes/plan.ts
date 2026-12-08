@@ -105,8 +105,7 @@ export function buildPlan(u: number) {
   // An interview in the next two weeks gets its own prep task.
   if (next) {
     const d = Math.ceil((new Date(next.at + "T09:00:00").getTime() - Date.now()) / DAY);
-    const co = content.companies.find((c) => c.name.toLowerCase() === next.company.toLowerCase() || c.id === next.company.toLowerCase());
-    if (d >= 0 && d <= 14) add("interview-prep", `Prep for ${next.company} ${next.kind}`, d === 0 ? "Today. Good luck!" : `in ${d} day${d === 1 ? "" : "s"}`, co ? `/companies/${co.id}` : "/applications", 0, 1);
+    if (d >= 0 && d <= 14) add("interview-prep", `Prep for ${next.company} ${next.kind}`, d === 0 ? "Today. Good luck!" : `in ${d} day${d === 1 ? "" : "s"}`, "/mock", 0, 1);
   }
 
   const nFocus = intensity === "final" ? 2 : 3;

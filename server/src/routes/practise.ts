@@ -8,15 +8,12 @@ import { ladder, ladderSkills, prSkills, prs } from "./debugging.js";
 import { CATEGORY_LABEL, repoSkills, repos } from "./repos.js";
 import { ai as aiContent } from "./aipath.js";
 import { proficiency } from "./proficiency.js";
-import { targetCompanies } from "./readiness.js";
 import { chapterLocks } from "./study.js";
 
 /* ============================================================
    Practise: every exercise, grouped by the skill it trains.
    Quick = short revision you can do on a phone.
    Deep  = real engineering exercises (code, designs, write-ups).
-   Company-specific material (the MongoDB track) only
-   appears when that company pack is switched on.
    ============================================================ */
 
 export type Item = { kind: string; id: string; title: string; to: string; mode: "quick" | "deep"; done: boolean; level?: string; skills: string[] };
@@ -31,17 +28,12 @@ export const TRACKS = [
   { id: "backend", name: "Backend engineering" }, { id: "fullstack", name: "Full-stack engineering" }, { id: "frontend", name: "Frontend engineering" },
   { id: "distributed", name: "Distributed systems" }, { id: "platform", name: "Platform engineering" }, { id: "ai", name: "AI application engineering" },
 ];
-/** Pack switches: company-specific content is hidden unless you target that company. */
-export const packOn = (u: number, id: string) => targetCompanies(u).includes(id);
-const isMongoChapter = (tag: string | null) => !!tag && /^DB\d*$/.test(tag);
 
 export function allItems(u: number): Item[] {
   const items: Item[] = [];
-  const mongo = packOn(u, "mongodb");
   const locks = chapterLocks(u);
   const mastery = masteryByChapter(u);
   for (const c of db.prepare("SELECT id, tag, title FROM chapters ORDER BY position").all() as { id: number; tag: string | null; title: string }[]) {
-    if (isMongoChapter(c.tag) && !mongo) continue;
     if (locks.get(c.id)?.locked) continue;
     const label = c.tag ?? `Ch ${c.id}`;
     items.push({ kind: "chapter", id: String(c.id), title: `${label}: ${c.title}`, to: `/chapter/${c.id}`, mode: "quick", done: (mastery.get(c.id) ?? 0) >= 80, skills: CHAPTER_SKILLS[c.id] ?? [] });
@@ -74,7 +66,6 @@ export function allItems(u: number): Item[] {
   for (const c of aiContent.compares) items.push({ kind: "aicompare", id: c.id, title: c.title, to: `/ai/compare/${c.id}`, mode: "quick", done: cp.has(c.id), level: c.level, skills: ["ai.verification"] });
   items.push({ kind: "behavioral", id: "stories", title: "STAR story bank", to: "/behavioral", mode: "deep", done: false, skills: KIND_SKILLS.story });
   items.push({ kind: "deepdive", id: "deepdive", title: "Project deep dive", to: "/deepdive", mode: "deep", done: false, skills: KIND_SKILLS.project });
-  items.push({ kind: "why", id: "whyus", title: "Why this company", to: "/whyus", mode: "deep", done: false, skills: KIND_SKILLS.why });
   return items;
 }
 
@@ -105,7 +96,7 @@ practise.get("/practise", (req, res) => {
 
 practise.get("/me/prefs", (req, res) => {
   const r = db.prepare("SELECT track, weekly_hours, lang FROM users WHERE id = ?").get(req.userId) as { track: string; weekly_hours: number; lang: string };
-  res.json({ track: r.track, weeklyHours: r.weekly_hours, lang: r.lang, tracks: TRACKS, packs: targetCompanies(req.userId!) });
+  res.json({ track: r.track, weeklyHours: r.weekly_hours, lang: r.lang, tracks: TRACKS });
 });
 practise.put("/me/prefs", (req, res) => {
   const b = req.body ?? {};

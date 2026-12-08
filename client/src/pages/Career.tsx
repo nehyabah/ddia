@@ -67,7 +67,6 @@ export function ThisWeekCard() {
   );
 }
 
-const COMPANIES = [{ id: "mongodb", name: "MongoDB" }, { id: "microsoft", name: "Microsoft" }, { id: "stripe", name: "Stripe" }];
 
 /** First run: what the six months look like, when your interview is, and who you're aiming at. Then week 1 starts today. */
 export function Setup() {
@@ -75,7 +74,6 @@ export function Setup() {
   const { data } = useLoad(() => api.get<Roadmap>("/roadmap"), []);
   const [hasDate, setHasDate] = useState(false);
   const [date, setDate] = useState("");
-  const [companies, setCompanies] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const min = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   const weeks = hasDate && date ? Math.max(4, Math.round((new Date(date + "T12:00:00").getTime() - Date.now()) / (7 * 86400000))) : 24;
@@ -83,13 +81,13 @@ export function Setup() {
     e.preventDefault();
     if (hasDate && !date) return toast("Pick your interview date, or choose “No date yet”.");
     setBusy(true);
-    try { await api.post("/onboarding", { date: hasDate ? date : null, companies }); await refresh(); }
+    try { await api.post("/onboarding", { date: hasDate ? date : null }); await refresh(); }
     catch (err) { toast((err as Error).message); setBusy(false); }
   }
   return (
     <form className="setup" onSubmit={start}>
       <h2>Your plan</h2>
-      <p className="lede">This app is a six-month roadmap. Each week has a few goals; Today always shows the one thing to do next. Two questions and you’re in.</p>
+      <p className="lede">This app is a six-month roadmap. Each week has a few goals; Today always shows the one thing to do next. One question and you’re in.</p>
       {data && (
         <section className="panel">
           <div className="eyebrow">The six months</div>
@@ -106,16 +104,6 @@ export function Setup() {
         </div>
         {hasDate && <input className="field" type="date" min={min} value={date} onChange={(e) => setDate(e.target.value)} style={{ maxWidth: 220 }} />}
         <p className="small muted mb-0">{weeks} weeks{hasDate && date ? " until your interview: the months stretch or compress to fit" : ", the full six months"}. You can change this later under You.</p>
-      </section>
-      <section className="panel">
-        <h3 className="mt-0">Aiming at a company? <span className="small muted">optional</span></h3>
-        <div className="themegrid">
-          {COMPANIES.map((c) => {
-            const on = companies.includes(c.id);
-            return <button type="button" key={c.id} className={`themechip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => setCompanies(on ? companies.filter((x) => x !== c.id) : [...companies, c.id])}>{on ? "✓ " : ""}{c.name}</button>;
-          })}
-        </div>
-        <p className="small muted mb-0">Adds company-specific prep in the last month. MongoDB also adds its database chapters.</p>
       </section>
       <button className="primary w-full" disabled={busy}>{busy ? "Starting…" : "Start week 1"}</button>
     </form>
@@ -247,8 +235,8 @@ function AppForm({ app, stages, onDone }: { app: Partial<App>; stages: string[];
   return (
     <form className="panel" onSubmit={save}>
       <label className="lbl">Company</label>
-      <input className="field" list="cos" value={f.company ?? ""} onChange={set("company")} required placeholder="MongoDB, Microsoft, Stripe…" />
-      <datalist id="cos"><option value="MongoDB" /><option value="Microsoft" /><option value="Stripe" /></datalist>
+      <input className="field" value={f.company ?? ""} onChange={set("company")} required placeholder="Company name" />
+      
       <label className="lbl">Role</label><input className="field" value={f.role ?? ""} onChange={set("role")} placeholder="Senior Software Engineer, Atlas" />
       <label className="lbl">Stage</label>
       <select className="field" value={f.stage ?? "interested"} onChange={set("stage")}>{stages.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}</select>
@@ -358,34 +346,6 @@ function DDSectionCard({ n, s, open, onOpen, onGraded }: { n: number; s: DDSecti
 }
 
 /* ====================== why us + questions to ask ====================== */
-type Why = { id: string; name: string; prompt: string; askThem: { group: string; q: string }[]; best: number | null };
-export function WhyUsPage() {
-  const { data, reload } = useLoad(() => api.get<Why[]>("/whyus"), []);
-  const [co, setCo] = useState<string>("");
-  if (!data) return <div className="center">Loading…</div>;
-  const c = data.find((x) => x.id === co) ?? data[0];
-  if (!c) return <p className="muted">No company content yet.</p>;
-  const groups = [...new Set(c.askThem.map((q) => q.group))];
-  return (
-    <>
-      <Link to="/interview" className="back"><Icon name="back" />Interview</Link>
-      <h2>Why us &amp; questions to ask</h2>
-      <p className="lede">Two moments that decide a lot: “why do you want to work here?” and “do you have any questions for us?”. Prepare both for each company.</p>
-      <div className="seg">{data.map((x) => <button key={x.id} className={c.id === x.id ? "on" : ""} onClick={() => setCo(x.id)}>{x.name}{x.best != null ? ` · ${x.best}/10` : ""}</button>)}</div>
-      <section className="panel">
-        <h3 className="mt-0">{c.prompt}</h3>
-        <GradeBox key={c.id} kind="why" id={c.id} title="Your answer" placeholder={`Specific reasons: the product, the engineering, and how it connects to what you've built.`} onGraded={reload} />
-      </section>
-      <h3 className="section-h">Questions to ask {c.name}</h3>
-      {groups.map((g) => (
-        <section key={g} className="panel askthem">
-          <div className="steplabel mt-0"><span>{g}</span></div>
-          <ul className="tidy">{c.askThem.filter((q) => q.group === g).map((q, i) => <li key={i}>{q.q}</li>)}</ul>
-        </section>
-      ))}
-    </>
-  );
-}
 
 /* ====================== estimation drills ====================== */
 type EstItem = { id: string; title: string; level: string; topic: string; company: string | null; solved: boolean; attempts: number };
@@ -393,7 +353,6 @@ type EstList = { reference: { group: string; items: [string, string][] }[]; dril
 type Reveal = { answer: number; steps: string[]; assumptions: string[]; takeaway: string };
 type EstDetail = { id: string; title: string; level: string; topic: string; prompt: string; unit: string; tolerance: number; attempts: number; solved: boolean; last: number | null; reveal: Reveal | null };
 const human = (n: number) => (n >= 1e12 ? `${+(n / 1e12).toPrecision(3)} trillion` : n >= 1e9 ? `${+(n / 1e9).toPrecision(3)} billion` : n >= 1e6 ? `${+(n / 1e6).toPrecision(3)} million` : n >= 1e4 ? `${+(n / 1e3).toPrecision(3)}k` : `${+n.toPrecision(3)}`);
-
 export function EstimationList() {
   const { data } = useLoad(() => api.get<EstList>("/estimation"), []);
   const [tab, setTab] = useState<"drills" | "ref">("drills");

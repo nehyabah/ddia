@@ -4,7 +4,6 @@ import { api } from "../api";
 import { useLoad } from "../state";
 import { GradeBox } from "../components/GradeBox";
 import { Icon } from "../components/ui";
-import { CompanyChip, CompanyFilter, useCompanyFilter } from "./Companies";
 
 type Item = { id: string; type: "system" | "ood" | "api"; company: string | null; title: string; level: string; brief: string; sections: number; passed: number; started: boolean; avg: number | null };
 type Section = { key: string; title: string; prompt: string; answer: string; best: number | null };
@@ -12,10 +11,9 @@ type Prompt = { id: string; title: string; level: string; brief: string; constra
 
 export function DesignList() {
   const { data } = useLoad(() => api.get<Item[]>("/design"), []);
-  const [company, setCompany] = useCompanyFilter();
   const [type, setType] = useState<"system" | "ood" | "api">("system");
   if (!data) return <div className="center">Loading…</div>;
-  const list = data.filter((d) => d.type === type).filter((d) => !company || d.company === company || (company === "general" && !d.company));
+  const list = data.filter((d) => d.type === type);
   return (
     <>
       <Link to="/interview" className="back"><Icon name="back" />Interview</Link>
@@ -24,12 +22,10 @@ export function DesignList() {
       <div className="seg">
         {([["system", "System"], ["ood", "Object-oriented"], ["api", "API"]] as const).map(([k, l]) => <button key={k} className={type === k ? "on" : ""} onClick={() => setType(k)}>{l} ({data.filter((d) => d.type === k).length})</button>)}
       </div>
-      <CompanyFilter value={company} onChange={setCompany} />
       <div className="list">
         {list.map((d) => (
           <Link key={d.id} to={`/design/${d.id}`} className="listrow">
             <span className="lr-t"><b>{d.title}</b><small>{d.level === "advanced" ? "Advanced" : "Core"} · {d.passed}/{d.sections} sections passed{d.avg != null ? ` · avg ${d.avg}/10` : ""}</small></span>
-            <CompanyChip id={d.company} />
             {d.passed === d.sections ? <span className="donemark"><Icon name="check" size={13} /></span> : <Icon name="arrow" />}
           </Link>
         ))}

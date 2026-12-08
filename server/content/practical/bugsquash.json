@@ -3,7 +3,6 @@
     "id": "stripe-bug-01",
     "title": "Partial refunds rejected and amounts off by a cent",
     "level": "medium",
-    "company": "stripe",
     "brief": "**Ticket #4812 — Refunds service**\n\nThe refunds module converts decimal amounts from the dashboard into integer cents, keeps a list of refunds per charge, and refuses refunds that exceed what is left.\n\nReported by support:\n\n> A merchant charged a customer **$19.99**. The charge shows up in our system as **$19.98**. Separately, after refunding $4 of a $10 charge, they tried to refund the remaining $6 and got `amount_too_large`. Refunding $5.99 worked fine.\n\nFiles: `money.js` (conversion/formatting), `refunds.js` (the `Charge` class). Make every test pass.",
     "files": [
       {
@@ -74,7 +73,6 @@
     "id": "stripe-bug-02",
     "title": "Customer export has duplicates and an extra empty request",
     "level": "medium",
-    "company": "stripe",
     "brief": "**Ticket #5120 — Customer CSV export**\n\n`api.js` implements a Stripe-style cursor-paginated list endpoint (`limit`, `starting_after`, `has_more`). `client.js` walks every page to build an export.\n\nReported by a merchant:\n\n> Our export of 5 customers came back with some customers listed two or three times. Our API logs also show the exporter makes one more list request than it should, and that request always returns an empty page.\n\nFix the server-side pagination so the existing client works.",
     "files": [
       {
@@ -160,7 +158,6 @@
     "id": "stripe-bug-03",
     "title": "Idempotent replays leak across accounts and corrupt responses",
     "level": "hard",
-    "company": "stripe",
     "brief": "**Ticket #6031 — Idempotency layer (sev-2)**\n\n`server.js` wraps charge creation with an idempotency store: a repeated request with the same `Idempotency-Key` must return the original response (marked `replayed: true`) instead of charging twice; reusing a key with different parameters returns 409.\n\nTwo reports:\n\n1. > Account `acct_B` sent key `order-1` and got back a charge that belongs to `acct_A`. No charge was created for B.\n2. > Our audit log stores the response from the *first* request. After the client retried, the logged first response suddenly shows `replayed: true`.",
     "files": [
       {
@@ -243,7 +240,6 @@
     "id": "stripe-bug-04",
     "title": "Monthly invoice totals and proration are wrong",
     "level": "medium",
-    "company": "stripe",
     "brief": "**Ticket #3377 — Billing reports**\n\n`dates.js` has calendar helpers, `proration.js` prorates a monthly price by days used, and `invoices.js` groups invoice amounts by month (UTC, keys like `2024-02`).\n\nReported by finance:\n\n> The February revenue report shows invoices under **2024-01**. Also, a customer on a $10.00/month plan who used 10 of 30 days was billed **$3.30**; we expected **$3.33**. A full month of a $29.99 plan prorated over 31/31 days came out as $30.07.",
     "files": [
       {
@@ -325,7 +321,6 @@
     "id": "stripe-bug-05",
     "title": "Webhook dispatcher marks failed deliveries as delivered",
     "level": "hard",
-    "company": "stripe",
     "brief": "**Ticket #7702 — Webhook delivery**\n\n`dispatcher.js` delivers an event to a merchant endpoint, retrying failures with exponential backoff (`backoff.js`) up to `maxAttempts` total attempts, and returns a delivery log. `endpoint.js` is a test double whose `send` rejects for the first N calls.\n\nReported by a merchant:\n\n> Our endpoint was returning 500s during an incident, but your dashboard says every event was **delivered on the first attempt**, and you never retried. Also, when we configured 3 attempts, it looks like at most 2 would ever be made.",
     "files": [
       {
@@ -421,7 +416,6 @@
     "id": "stripe-bug-06",
     "title": "Balance report shows JPY as 5.00 and ignores sort order",
     "level": "medium",
-    "company": "stripe",
     "brief": "**Ticket #2219 — Multi-currency balance report**\n\n`currency.js` knows each currency's number of minor units (USD 2, JPY 0, KWD 3) and formats amounts. `report.js` sums transactions per currency and returns rows sorted alphabetically by currency code.\n\nReported by a merchant in Japan:\n\n> Our balance of ¥500 is displayed as **\"5.00 JPY\"**. Also the report rows are not sorted; they just come back in whatever order our transactions arrived.",
     "files": [
       {
@@ -502,7 +496,6 @@
     "id": "stripe-bug-07",
     "title": "Retry wrapper double-charges and retries card declines",
     "level": "hard",
-    "company": "stripe",
     "brief": "**Ticket #8015 — Charge client retries (sev-1)**\n\n`retry.js` posts a charge to the gateway with an idempotency key and retries on transient failures (429 and 5xx) up to `maxAttempts`. `gateway.js` is a scripted fake: an outcome of `\"503_after_commit\"` means the charge was created but the response was lost (the realistic case retries must survive).\n\nReports:\n\n1. > A customer was charged **twice** for one order during a gateway incident.\n2. > A declined card (400 `card_declined`) was attempted 3 times and the issuer flagged us for velocity.",
     "files": [
       {
@@ -596,7 +589,6 @@
     "id": "stripe-bug-08",
     "title": "Payout installments lose cents and hold days leak between merchants",
     "level": "medium",
-    "company": "stripe",
     "brief": "**Ticket #4410 — Payout scheduling**\n\n`config.js` builds a payout schedule from defaults plus per-merchant overrides. `split.js` splits a balance into N installments that must be whole cents and sum exactly to the total (earlier installments absorb the remainder). `payouts.js` plans the payouts.\n\nReports:\n\n> Splitting $1.00 into 3 payouts gave **33.333... cents** each, which our bank rejected.\n\n> Merchant B never configured any hold days, but their schedule contains **2024-12-25**, which is a hold day Merchant A configured.",
     "files": [
       {

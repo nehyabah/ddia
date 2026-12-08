@@ -42,7 +42,7 @@ test("chapter locks: only the first chapter of each track is open for a new user
   const locks = chapterLocks(u);
   assert.equal(locks.get(1)?.locked, false);
   assert.equal(locks.get(2)?.locked, true);
-  assert.equal(locks.get(13)?.locked, false, "MongoDB track starts unlocked");
+  assert.equal(locks.get(13), undefined, "no company chapters");
 });
 
 test("chapter locks: 80% mastery on a chapter unlocks the next", () => {
@@ -74,20 +74,6 @@ test("readiness: evidence raises the right area and respects the weakest-area ca
   assert.equal(r.areas.find((a) => a.id === "sharding")!.score, 0);
   assert.ok(r.overall <= 20, "capped near the weakest core area");
   assert.ok(r.uncapped >= r.overall);
-});
-
-test("readiness: company weights change the overall", () => {
-  const u = newUser("company");
-  const now = Date.now();
-  for (const { id } of db.prepare("SELECT id FROM questions WHERE chapter_id IN (5, 6, 7, 9)").all() as { id: number }[])
-    db.prepare("INSERT INTO question_srs (user_id, question_id, box, due_at, reps, lapses, updated_at) VALUES (?, ?, 3, ?, 3, 0, ?)").run(u, id, now, now);
-  const ids = content.companies.map((c) => c.id);
-  assert.ok(ids.includes("mongodb") && ids.includes("microsoft") && ids.includes("stripe"), ids.join());
-  const m = computeReadiness(u, "mongodb"), s = computeReadiness(u, "stripe");
-  const w = (r: typeof m, id: string) => r.areas.find((a) => a.id === id)!.weight;
-  assert.equal(w(m, "mongodb"), content.companies.find((c) => c.id === "mongodb")!.weights.mongodb);
-  assert.equal(w(s, "mongodb"), content.companies.find((c) => c.id === "stripe")!.weights.mongodb);
-  assert.notEqual(w(m, "mongodb"), w(s, "mongodb"));
 });
 
 test("plan: produces tasks and a countdown when an interview date is set", () => {
@@ -211,10 +197,8 @@ test("roadmap: six months with targets, milestones and an honest status", async 
   assert.equal(r.thisWeek.n, 1);
   assert.equal(r.thisWeek.state, "now");
   assert.deepEqual(r.carried, []);
-  // MongoDB goals only appear when that company pack is on.
-  assert.ok(!weeks.some((w) => w.checks.some((c) => c.label.includes("MongoDB"))));
-  db.prepare("UPDATE users SET target_companies = ? WHERE id = ?").run(JSON.stringify(["mongodb"]), u);
-  assert.ok(roadmap(u).months.flatMap((m) => m.weeks).some((w) => w.checks.some((c) => c.label.includes("MongoDB"))));
+  // No company-specific goals.
+  assert.ok(!weeks.some((w) => w.checks.some((c) => /MongoDB|compan/i.test(c.label) || c.to === "/whyus")));
 });
 
 test("roadmap: unfinished goals from past weeks carry into this week", async () => {
@@ -242,7 +226,7 @@ test("applications: the next interview round drives the plan countdown and a pre
   assert.equal(nextInterview(u)?.company, "Stripe");
   const p = buildPlan(u);
   assert.ok(p.daysLeft! >= 4 && p.daysLeft! <= 6, `daysLeft ${p.daysLeft}`);
-  assert.ok(p.tasks.some((t) => t.id === "interview-prep" && t.to === "/companies/stripe"));
+  assert.ok(p.tasks.some((t) => t.id === "interview-prep" && t.to === "/mock"));
 });
 
 test("content: estimation answers, deep dive and networking/OS chapters load", async () => {
@@ -253,7 +237,6 @@ test("content: estimation answers, deep dive and networking/OS chapters load", a
   for (const d of est.drills) assert.ok(d.answer > 0 && d.tolerance >= 1.5 && d.steps.length >= 2, d.id);
   const dd = JSON.parse(fs.readFileSync(path.join(process.cwd(), "server/content/deepdive.json"), "utf8"));
   assert.equal(dd.sections.length, 8);
-  for (const c of ["mongodb", "microsoft", "stripe"]) assert.ok(dd.companies[c].askThem.length >= 8, c);
   if (fs.existsSync(path.join(process.cwd(), "server/content/fundamentals.json"))) {
     const u = newUser("net-track");
     const locks = chapterLocks(u);
@@ -305,14 +288,12 @@ test("taxonomy: every content item maps to known skills", async () => {
   for (const p of content.design) known(designSkills(p.type), `design ${p.id}`);
 });
 
-test("practise: company packs are opt-in; plan picks skill tasks you can open", async () => {
+test("practise: no company chapters; plan picks skill tasks you can open", async () => {
   const { allItems } = await import("../src/routes/practise.js");
   const u = newUser("packs");
   const has = (pred: (i: { kind: string; title: string }) => boolean) => allItems(u).some(pred);
-  assert.ok(!has((i) => i.kind === "chapter" && /^DB/.test(i.title)), "MongoDB track hidden by default");
+  assert.ok(!has((i) => i.kind === "chapter" && /^DB/.test(i.title)), "no MongoDB chapters");
   assert.ok(has((i) => i.kind === "coding") && has((i) => i.kind === "chapter"), "core content present");
-  db.prepare("UPDATE users SET target_companies = ? WHERE id = ?").run(JSON.stringify(["mongodb"]), u);
-  assert.ok(has((i) => i.kind === "chapter" && /^DB/.test(i.title)), "MongoDB pack switched on");
   const p = buildPlan(u);
   const skillTasks = p.tasks.filter((t) => t.id.startsWith("skill-"));
   assert.ok(skillTasks.length >= 2, `skill tasks: ${p.tasks.map((t) => t.id).join(",")}`);

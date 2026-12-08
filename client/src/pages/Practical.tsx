@@ -5,7 +5,6 @@ import { useLoad, useProfile } from "../state";
 import { Editor, runWorker } from "../components/Editor";
 import { Prose } from "../components/CodeView";
 import { Icon } from "../components/ui";
-import { CompanyChip } from "./Companies";
 
 type PFile = { path: string; code: string };
 type Item = { id: string; kind: "bugsquash" | "integration"; title: string; level: string; company: string; total: number; attempts: number; bestPassed: number; solved: boolean };
@@ -35,7 +34,6 @@ export function PracticalList() {
             {data.filter((d) => d.kind === k).map((d) => (
               <Link key={d.id} to={`/practical/${d.id}`} className="listrow">
                 <span className="lr-t"><b>{d.title}</b><small><span className={`lvl ${d.level}`}>{d.level}</span>{d.attempts && !d.solved ? ` · ${d.bestPassed}/${d.total} tests` : ""}</small></span>
-                <CompanyChip id={d.company} />
                 {d.solved ? <span className="donemark"><Icon name="check" size={13} /></span> : <Icon name="arrow" />}
               </Link>
             ))}

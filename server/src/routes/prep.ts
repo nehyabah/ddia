@@ -70,21 +70,11 @@ export function loadPrep() {
   content.design = [...load<DesignPrompt[]>("design/prompts.json", []), ...load<DesignPrompt[]>("design/ood.json", []), ...load<DesignPrompt[]>("design/api.json", [])];
   content.coding = [...load<CodingProblem[]>("coding/problems.json", []), ...load<CodingProblem[]>("coding/patterns.json", [])];
   content.behavioral = load("behavioral/questions.json", content.behavioral);
-  // Company modules: server/content/companies/<id>/{profile,design,coding,behavioral}.json
-  content.companies = [];
-  const cdir = path.join(C, "companies");
-  for (const id of fs.existsSync(cdir) ? fs.readdirSync(cdir).sort() : []) {
-    const prof = load<CompanyProfile | null>(`companies/${id}/profile.json`, null);
-    if (!prof) continue;
-    content.companies.push(prof);
-    const tag = <T extends { company?: string }>(xs: T[]) => xs.map((x) => ({ ...x, company: id }));
-    content.design.push(...tag(load<DesignPrompt[]>(`companies/${id}/design.json`, [])));
-    content.coding.push(...tag(load<CodingProblem[]>(`companies/${id}/coding.json`, [])));
-    content.behavioral.questions.push(...tag(load<BehavioralQ[]>(`companies/${id}/behavioral.json`, [])));
+  for (const f of ["microsoft", "stripe"]) {
+    content.design.push(...load<DesignPrompt[]>(`design/more-${f}.json`, []));
+    content.coding.push(...load<CodingProblem[]>(`coding/more-${f}.json`, []));
   }
-  const order = ["mongodb", "microsoft", "stripe"];
-  content.companies.sort((a, b) => (order.indexOf(a.id) + 99) % 99 - (order.indexOf(b.id) + 99) % 99);
-  console.log(`[prep] design ${content.design.length}, coding ${content.coding.length}, behavioural ${content.behavioral.questions.length}, companies ${content.companies.map((c) => c.id).join("/")}`);
+  console.log(`[prep] design ${content.design.length}, coding ${content.coding.length}, behavioural ${content.behavioral.questions.length}`);
 }
 const findOr404 = <T extends { id: string }>(list: T[], id: string, what: string) => {
   const x = list.find((i) => i.id === id);
@@ -285,33 +275,6 @@ prep.put("/behavioral/:qid/link", (req, res) => {
 });
 
 
-/* ---------- companies ---------- */
-{
-  const cols = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
-  if (!cols.includes("target_companies")) db.exec("ALTER TABLE users ADD COLUMN target_companies TEXT");
-}
-prep.get("/companies", (_req, res) => res.json(content.companies.map((c) => ({ id: c.id, name: c.name, summary: c.summary,
-  counts: { design: content.design.filter((d) => d.company === c.id).length, coding: content.coding.filter((d) => d.company === c.id).length,
-    behavioral: content.behavioral.questions.filter((d) => d.company === c.id).length } }))));
-prep.get("/companies/:id", (req, res) => {
-  const c = content.companies.find((x) => x.id === req.params.id);
-  if (!c) throw new HttpError(404, "No such company");
-  res.json({ ...c,
-    design: content.design.filter((d) => d.company === c.id).map((d) => ({ id: d.id, title: d.title, level: d.level })),
-    coding: content.coding.filter((d) => d.company === c.id).map((d) => ({ id: d.id, title: d.title, level: d.level, topic: d.topic })),
-    behavioral: content.behavioral.questions.filter((d) => d.company === c.id).map((d) => ({ id: d.id, text: d.text, value: d.value ?? null })),
-  });
-});
-prep.get("/me/companies", (req, res) => {
-  const r = db.prepare("SELECT target_companies t FROM users WHERE id = ?").get(req.userId) as { t: string | null };
-  res.json({ targets: r.t ? JSON.parse(r.t) : [] });
-});
-prep.put("/me/companies", (req, res) => {
-  const ids = Array.isArray(req.body?.targets) ? (req.body.targets as unknown[]).filter((x): x is string => typeof x === "string" && content.companies.some((c) => c.id === x)) : [];
-  db.prepare("UPDATE users SET target_companies = ? WHERE id = ?").run(JSON.stringify([...new Set(ids)]), req.userId);
-  res.json({ targets: ids });
-});
-
 /* ---------- practical rounds: bug squash (multi-file) + integration (fake API) ---------- */
 export type PFile = { path: string; code: string };
 export type Practical = {
@@ -323,10 +286,8 @@ export type Practical = {
 export const practical: Practical[] = [];
 export function loadPractical() {
   practical.length = 0;
-  for (const c of fs.existsSync(path.join(C, "companies")) ? fs.readdirSync(path.join(C, "companies")) : []) {
-    practical.push(...load<Practical[]>(`companies/${c}/bugsquash.json`, []).map((x) => ({ ...x, kind: "bugsquash" as const, company: c })));
-    practical.push(...load<Practical[]>(`companies/${c}/integration.json`, []).map((x) => ({ ...x, kind: "integration" as const, company: c })));
-  }
+  practical.push(...load<Practical[]>("practical/bugsquash.json", []).map((x) => ({ ...x, kind: "bugsquash" as const })));
+  practical.push(...load<Practical[]>("practical/integration.json", []).map((x) => ({ ...x, kind: "integration" as const })));
 }
 db.exec(`CREATE TABLE IF NOT EXISTS practical_progress (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_id TEXT NOT NULL,
