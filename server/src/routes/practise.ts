@@ -5,6 +5,7 @@ import { masteryByChapter } from "../progress.js";
 import { CHAPTER_SKILLS, COMPETENCIES, KIND_SKILLS, SKILLS, codingSkills, designSkills, javaSkills, practicalSkills, puzzleSkills } from "../skills.js";
 import { content, practical } from "./prep.js";
 import { ladder, ladderSkills, prSkills, prs } from "./debugging.js";
+import { CATEGORY_LABEL, repoSkills, repos } from "./repos.js";
 import { proficiency } from "./proficiency.js";
 import { targetCompanies } from "./readiness.js";
 import { chapterLocks } from "./study.js";
@@ -77,6 +78,8 @@ export function allItems(u: number): Item[] {
   for (const l of ladder) if (l.level <= openLevel) items.push({ kind: "ladder", id: l.id, title: `L${l.level}: ${l.title}`, to: `/debug/${l.id}`, mode: "deep", done: !!ld.get(l.id), level: l.difficulty, skills: ladderSkills(l) });
   const rv = new Map((db.prepare("SELECT pr_id, passed FROM review_progress WHERE user_id = ?").all(u) as { pr_id: string; passed: number }[]).map((r) => [r.pr_id, r.passed]));
   for (const p of prs) items.push({ kind: "pr", id: p.id, title: p.title, to: `/pr/${p.id}`, mode: "deep", done: !!rv.get(p.id), level: p.level, skills: prSkills(p) });
+  const rps = new Map((db.prepare("SELECT repo_id, solved FROM repo_progress WHERE user_id = ?").all(u) as { repo_id: string; solved: number }[]).map((r) => [r.repo_id, r.solved]));
+  for (const r of repos) items.push({ kind: "repo", id: r.id, title: `${CATEGORY_LABEL[r.category] ?? r.category}: ${r.title}`, to: `/repo/${r.id}`, mode: "deep", done: !!rps.get(r.id), level: r.level, skills: repoSkills(r) });
   items.push({ kind: "behavioral", id: "stories", title: "STAR story bank", to: "/behavioral", mode: "deep", done: false, skills: KIND_SKILLS.story });
   items.push({ kind: "deepdive", id: "deepdive", title: "Project deep dive", to: "/deepdive", mode: "deep", done: false, skills: KIND_SKILLS.project });
   items.push({ kind: "why", id: "whyus", title: "Why this company", to: "/whyus", mode: "deep", done: false, skills: KIND_SKILLS.why });

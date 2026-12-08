@@ -1339,3 +1339,12 @@ h1,h2,h3,h4,b,strong,.hero h2,.node .num,.tile-stat .v,.s2-num,.welcome h1,.mx-s
 .issue.missed b{color:var(--red)}
 .issue p{margin:4px 0 0}
 .back{white-space:nowrap}.back svg{width:16px;height:16px;flex:none}
+
+/* ===================== repository challenges ===================== */
+.filetree{display:grid;gap:2px;margin:4px 0 10px;padding:6px;border-radius:14px;background:var(--surface2);border:1px solid var(--line)}
+.ft{display:flex;align-items:center;gap:8px;border:0;background:none;text-align:left;padding:7px 8px;border-radius:9px;font-family:var(--mono);font-size:.78rem;color:var(--ink)}
+.ft svg{color:var(--muted);flex:none}
+.ft.on{background:var(--surface);box-shadow:var(--shadow-sm)}
+.ft-mod{margin-left:auto;color:var(--amber);font-size:.7rem}
+.chip.over{background:var(--redSoft);color:var(--red);border-color:transparent}
+.docview .prose{font-size:.92rem}

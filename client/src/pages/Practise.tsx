@@ -9,7 +9,7 @@ import { Library } from "./Home";
 type It = { kind: string; id: string; title: string; to: string; done: boolean; level?: string };
 type Sk = { id: string; name: string; competency: string; level: number; next: string; quick: It[]; deep: It[]; counts: { quick: number; deep: number; done: number } };
 type Data = { competencies: { id: string; name: string; level: number | null }[]; skills: Sk[] };
-const KIND_LABEL: Record<string, string> = { chapter: "Reading & quiz", java: "Mini debugging", puzzle: "Puzzle", estimation: "Estimation", coding: "Coding", design: "Design", practical: "Practical", mongo: "MongoDB", ladder: "Debugging", pr: "Code review", behavioral: "Behavioural", deepdive: "Deep dive", why: "Why us" };
+const KIND_LABEL: Record<string, string> = { chapter: "Reading & quiz", java: "Mini debugging", puzzle: "Puzzle", estimation: "Estimation", coding: "Coding", design: "Design", practical: "Practical", mongo: "MongoDB", ladder: "Debugging", pr: "Code review", repo: "Repository", behavioral: "Behavioural", deepdive: "Deep dive", why: "Why us" };
 const lvlColor = (l: number) => ["var(--surface3)", "#C9D6F5", "#9DB5EE", "#6E92E4", "#3F6FD9", "#2457D6", "#173C9E"][Math.max(0, Math.min(6, l))];
 
 /** Practise: everything organised by competency and skill, split into quick revision and deep engineering work. */
@@ -25,6 +25,7 @@ export function PractisePage() {
       <p className="lede">Organised by engineering skill. <b>Deep</b> work builds real proficiency (coding, debugging, design, practical rounds). <b>Quick</b> revision keeps things fresh on your phone.</p>
       <div className="quickgrid">
         <Link to="/coding" className="qg"><span className="pt-ic"><Pic name="computer" plain /></span><b>Coding</b></Link>
+        <Link to="/repos" className="qg"><span className="pt-ic"><Pic name="folder" plain /></span><b>Repositories</b></Link>
         <Link to="/practical" className="qg"><span className="pt-ic"><Pic name="lock" plain /></span><b>Practical</b></Link>
         <Link to="/design" className="qg"><span className="pt-ic"><Pic name="chart" plain /></span><b>Design</b></Link>
         <Link to="/debug" className="qg"><span className="pt-ic"><Pic name="fire" plain /></span><b>Debugging</b></Link>

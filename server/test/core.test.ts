@@ -389,3 +389,19 @@ test("content: every debugging ladder exercise is broken as shipped and fixed by
   }
   await new Promise((r) => setTimeout(r, 300));
 });
+
+test("repository challenges: first-submit acceptance counts as independent work", async () => {
+  const { repos } = await import("../src/routes/repos.js");
+  const { ingest } = await import("../src/routes/proficiency.js");
+  const t = { name: "a", call: "1", expected: 1 };
+  repos.push({ id: "t-r1", category: "feature", title: "t", level: "medium", timebox: 30, issue: "", docs: [], files: [], visibleTests: [t], hiddenTests: [t], solutionFiles: [], acceptance: [], rubricNotes: "", skills: [] },
+             { id: "t-r2", category: "refactor", title: "t", level: "medium", timebox: 30, issue: "", docs: [], files: [], visibleTests: [t], hiddenTests: [t], solutionFiles: [], acceptance: [], rubricNotes: "", skills: [] });
+  const u = newUser("repo-ev");
+  db.prepare("INSERT INTO repo_progress (user_id, repo_id, submits, best_visible, best_hidden, solved, solved_submits, updated_at) VALUES (?, 't-r1', 1, 1, 1, 1, 1, ?)").run(u, Date.now());
+  db.prepare("INSERT INTO repo_progress (user_id, repo_id, submits, best_visible, best_hidden, solved, solved_submits, updated_at) VALUES (?, 't-r2', 3, 1, 1, 1, 3, ?)").run(u, Date.now());
+  ingest(u);
+  const ev = (item: string) => db.prepare("SELECT kind, skill_id FROM evidence WHERE user_id = ? AND item = ?").all(u, item) as { kind: string; skill_id: string }[];
+  assert.ok(ev("t-r1").every((e) => e.kind === "solo") && ev("t-r1").some((e) => e.skill_id === "practical.feature"));
+  assert.ok(ev("t-r2").every((e) => e.kind === "apply") && ev("t-r2").some((e) => e.skill_id === "practical.refactor"));
+  repos.splice(repos.findIndex((r) => r.id === "t-r1"), 2);
+});

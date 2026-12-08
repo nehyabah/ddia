@@ -5,6 +5,7 @@ import { localDay } from "../progress.js";
 import { CHAPTER_SKILLS, COMPETENCIES, KIND_SKILLS, SKILL, SKILLS, codingSkills, designSkills, javaSkills, practicalSkills, puzzleSkills, type CompetencyId } from "../skills.js";
 import { content, practical } from "./prep.js";
 import { ladder, ladderSkills, prSkills, prs } from "./debugging.js";
+import { repoSkills, repos } from "./repos.js";
 
 /* ============================================================
    Evidence ledger + competency proficiency (levels 0-6).
@@ -137,6 +138,15 @@ export function ingest(u: number) {
       put(u, { source: `r:${r.pr_id}`, skills: prSkills(p), kind: r.passed ? (firstPass ? "solo" : "apply") : "apply", item: r.pr_id,
         score: r.passed ? 1 : r.best_score, unseen: firstPass, at: r.updated_at });
     }
+    // Repository challenges: passing all hidden acceptance tests on the first submit = independent.
+    for (const r of safeAll<{ repo_id: string; submits: number; best_visible: number; best_hidden: number; solved: number; solved_submits: number | null; updated_at: number }>(
+      "SELECT repo_id, submits, best_visible, best_hidden, solved, solved_submits, updated_at FROM repo_progress WHERE user_id = ? AND submits > 0", u)) {
+      const rp = repos.find((x) => x.id === r.repo_id);
+      if (!rp) continue;
+      const total = rp.visibleTests.length + rp.hiddenTests.length;
+      put(u, { source: `rp:${r.repo_id}`, skills: repoSkills(rp), kind: r.solved ? (r.solved_submits === 1 ? "solo" : "apply") : "apply", item: r.repo_id,
+        score: r.solved ? 1 : (r.best_visible + r.best_hidden) / Math.max(1, total), unseen: r.solved === 1 && r.solved_submits === 1, at: r.updated_at });
+    }
     db.exec("COMMIT");
   } catch (e) { db.exec("ROLLBACK"); throw e; }
 }
@@ -149,6 +159,7 @@ function gradeSkills(kind: string, ref: string): string[] {
   if (kind === "design") { const p = content.design.find((x) => x.id === ref.split(":")[0]); return designSkills(p?.type); }
   if (kind === "coding") { const p = content.coding.find((x) => x.id === ref); return p ? codingSkills(p as never) : []; }
   if (kind === "followup") { const i = ref.indexOf(":"); return gradeSkills(ref.slice(0, i), ref.slice(i + 1)); }
+  if (kind === "repo") { const r = repos.find((x) => x.id === ref); return r ? [...repoSkills(r), "comm.explain"] : []; }
   if (kind === "ladder") { const l = ladder.find((x) => x.id === ref); return l ? ladderSkills(l) : []; }
   return KIND_SKILLS[kind] ?? [];
 }
@@ -246,6 +257,7 @@ function skillsWithContent() {
   s.add("comm.explain");
   ladder.forEach((l) => ladderSkills(l).forEach((x) => s.add(x)));
   prs.forEach((p) => prSkills(p).forEach((x) => s.add(x)));
+  repos.forEach((r) => repoSkills(r).forEach((x) => s.add(x)));
   contentCache = s;
   return s;
 }
