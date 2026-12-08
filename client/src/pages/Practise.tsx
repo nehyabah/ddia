@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useLoad } from "../state";
 import { Pic } from "../components/Art";
 import { Icon } from "../components/ui";
 import { Library } from "./Home";
+import { CheckRow, type Roadmap } from "./Career";
 
 type It = { kind: string; id: string; title: string; to: string; done: boolean; level?: string };
 type Sk = { id: string; name: string; competency: string; level: number; next: string; quick: It[]; deep: It[]; counts: { quick: number; deep: number; done: number } };
@@ -12,28 +13,72 @@ type Data = { competencies: { id: string; name: string; level: number | null }[]
 const KIND_LABEL: Record<string, string> = { chapter: "Reading & quiz", estimation: "Estimation", coding: "Coding", design: "Design", practical: "Practical", mongo: "MongoDB", ladder: "Debugging", pr: "Code review", repo: "Repository", verify: "Verify AI code", aispec: "Agent spec", aicompare: "Compare", behavioral: "Behavioural", deepdive: "Deep dive", why: "Why us" };
 const lvlColor = (l: number) => ["var(--surface3)", "#C9D6F5", "#9DB5EE", "#6E92E4", "#3F6FD9", "#2457D6", "#173C9E"][Math.max(0, Math.min(6, l))];
 
+type Tile = { to: string; label: string; pic: string; img?: string };
+const GROUPS: { name: string; tiles: Tile[] }[] = [
+  { name: "Foundations", tiles: [{ to: "/chapter", label: "Reading", pic: "file-text" }, { to: "/estimation", label: "Estimation", pic: "calender" }] },
+  { name: "Coding", tiles: [{ to: "/coding", label: "Coding", pic: "computer" }, { to: "/debug", label: "Debugging", pic: "fire" }] },
+  { name: "Systems", tiles: [{ to: "/design", label: "Design", pic: "chart" }, { to: "/practical", label: "Practical", pic: "lock" }] },
+  { name: "Real-world", tiles: [{ to: "/repos", label: "Repositories", pic: "folder" }, { to: "/pr", label: "Code review", pic: "copy" }] },
+  { name: "AI", tiles: [{ to: "/ai", label: "AI-assisted", pic: "orb", img: "/art/orb.webp" }] },
+];
+const sameTrack = (tile: string, goal: string) => (tile === "/chapter" ? goal.startsWith("/chapter") : goal === tile);
+
+/** This month's roadmap goals first, then every track grouped, tagged with the month it is due. */
+function MonthFocus() {
+  const { data } = useLoad(() => api.get<Roadmap>("/roadmap"), []);
+  if (!data) return null;
+  const m = data.months[data.current];
+  // First month (from now) whose goals use a track; tracks the plan never needs again get no tag.
+  const dueMonth = (to: string) => data.months.slice(data.current).find((x) => x.weeks.some((w) => w.checks.some((c) => sameTrack(to, c.to))))?.n;
+  const goals = [...m.checks, ...data.carried.filter((c) => !m.checks.some((x) => x.label === c.label))];
+  return (
+    <>
+      <section className="panel monthfocus">
+        <div className="eyebrow">This month · Month {m.n}: {m.title}</div>
+        <p className="small muted" style={{ margin: "4px 0 8px" }}>{m.done}/{m.total} month goals done. Week {data.thisWeek.n} is <Link to="/">on Today</Link>.</p>
+        <div className="checks">{goals.map((c) => <CheckRow key={c.label} c={c} />)}</div>
+      </section>
+      {GROUPS.map((g) => (
+        <div key={g.name}>
+          <div className="steplabel"><span>{g.name}</span></div>
+          <div className="quickgrid">
+            {g.tiles.map((t) => {
+              const n = dueMonth(t.to);
+              const now = n === m.n;
+              const to = t.to === "/chapter" ? "/practise?tab=library" : t.to;
+              return (
+                <Link key={t.to} to={to} className={`qg ${now ? "now" : ""}`} onClick={t.to === "/chapter" ? (e) => { e.preventDefault(); window.dispatchEvent(new Event("ddia:library")); } : undefined}>
+                  <span className="pt-ic">{t.img ? <img src={t.img} alt="" style={{ width: "100%" }} /> : <Pic name={t.pic} plain />}</span>
+                  <b>{t.label}</b>
+                  {n && <small className={`qg-tag ${now ? "now" : ""}`}>{now ? "This month" : `Month ${n}`}</small>}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
 /** Practise: everything organised by competency and skill, split into quick revision and deep engineering work. */
 export function PractisePage() {
   const { data } = useLoad(() => api.get<Data>("/practise"), []);
   const [mode, setMode] = useState<"deep" | "quick">("deep");
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState<"skills" | "library">("skills");
+  const [tab, setTab] = useState<"skills" | "library">(() => (new URLSearchParams(location.search).get("tab") === "library" ? "library" : "skills"));
+  useEffect(() => {
+    const go = () => { setTab("library"); document.getElementById("practise-tabs")?.scrollIntoView({ behavior: "smooth" }); };
+    window.addEventListener("ddia:library", go);
+    return () => window.removeEventListener("ddia:library", go);
+  }, []);
   if (!data) return <div className="center">Loading…</div>;
   return (
     <>
       <h2>Practise</h2>
       <p className="lede">Organised by engineering skill. <b>Deep</b> work builds real proficiency (coding, debugging, design, practical rounds). <b>Quick</b> revision keeps things fresh on your phone.</p>
-      <div className="quickgrid">
-        <Link to="/coding" className="qg"><span className="pt-ic"><Pic name="computer" plain /></span><b>Coding</b></Link>
-        <Link to="/ai" className="qg"><span className="pt-ic"><img src="/art/orb.webp" alt="" style={{ width: "100%" }} /></span><b>AI-assisted</b></Link>
-        <Link to="/repos" className="qg"><span className="pt-ic"><Pic name="folder" plain /></span><b>Repositories</b></Link>
-        <Link to="/practical" className="qg"><span className="pt-ic"><Pic name="lock" plain /></span><b>Practical</b></Link>
-        <Link to="/design" className="qg"><span className="pt-ic"><Pic name="chart" plain /></span><b>Design</b></Link>
-        <Link to="/debug" className="qg"><span className="pt-ic"><Pic name="fire" plain /></span><b>Debugging</b></Link>
-        <Link to="/pr" className="qg"><span className="pt-ic"><Pic name="file-text" plain /></span><b>Code review</b></Link>
-        <Link to="/estimation" className="qg"><span className="pt-ic"><Pic name="calender" plain /></span><b>Estimation</b></Link>
-      </div>
-      <div className="seg">
+      <MonthFocus />
+      <div className="seg" id="practise-tabs">
         <button className={tab === "skills" ? "on" : ""} onClick={() => setTab("skills")}>By skill</button>
         <button className={tab === "library" ? "on" : ""} onClick={() => setTab("library")}>Reading library</button>
       </div>

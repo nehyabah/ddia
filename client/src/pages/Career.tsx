@@ -8,10 +8,10 @@ import { Icon } from "../components/ui";
 import { tone } from "./Readiness";
 
 /* ====================== six-month roadmap ====================== */
-type Check = { label: string; have: number; need: number; to: string };
-type Week = { n: number; title: string; checks: Check[]; from: string; to: string; done: number; total: number; state: "past" | "now" | "next" };
-type Month = { n: number; phase: string; title: string; target: number; focus: string[]; checks: Check[]; weeks: Week[]; from: string; to: string; done: number; total: number; state: "past" | "now" | "next" };
-type Roadmap = { start: string; end: string; totalWeeks: number; week: number; progress: number; fromTracker: boolean; readiness: number; expectedNow: number; status: string; gap: number; current: number; currentWeek: number; thisWeek: Week; carried: Check[]; months: Month[] };
+export type Check = { label: string; have: number; need: number; to: string };
+export type Week = { n: number; title: string; checks: Check[]; from: string; to: string; done: number; total: number; state: "past" | "now" | "next" };
+export type Month = { n: number; phase: string; title: string; target: number; focus: string[]; checks: Check[]; weeks: Week[]; from: string; to: string; done: number; total: number; state: "past" | "now" | "next" };
+export type Roadmap = { start: string; end: string; totalWeeks: number; week: number; progress: number; fromTracker: boolean; readiness: number; expectedNow: number; status: string; gap: number; current: number; currentWeek: number; thisWeek: Week; carried: Check[]; months: Month[] };
 const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" });
 const STATUS_TONE: Record<string, string> = { ahead: "var(--teal)", "on track": "var(--accent)", "slightly behind": "var(--amber)", behind: "var(--red)" };
 
@@ -32,7 +32,7 @@ export function RoadmapCard() {
   );
 }
 
-function CheckRow({ c }: { c: Check }) {
+export function CheckRow({ c }: { c: Check }) {
   return (
     <Link to={c.to} className={`check ${c.have >= c.need ? "ok" : ""}`}>
       <span className="ck">{c.have >= c.need ? <Icon name="check" size={12} /> : null}</span>
