@@ -344,7 +344,7 @@ export function roadmap(u: number) {
   const prevTarget = curIdx ? ms[curIdx - 1].target : 0;
   const expectedNow = Math.round(prevTarget + (ms[curIdx].target - prevTarget) * within);
   const gap = r.overall - expectedNow;
-  const status = gap >= 0 ? "ahead" : gap >= -8 ? "on track" : gap >= -18 ? "slightly behind" : "behind";
+  const status = gap >= 5 ? "ahead" : gap >= -8 ? "on track" : gap >= -18 ? "slightly behind" : "behind";
   const monthMs = (endMs - startMs) / ms.length, weekMs = monthMs / 4;
   const ok = (c: Check) => c.have >= c.need;
   const out = ms.map((m, i) => {
@@ -383,7 +383,12 @@ export function nextStep(u: number) {
   const r = roadmap(u);
   const open = (cs: Check[]) => cs.filter((c) => c.have < c.need).sort((a, b) => a.have / a.need - b.have / b.need);
   const wk = r.thisWeek;
-  const pick = (c: Check, sub: string) => ({ kind: "goal", label: c.label.replace(/ at 80%$/, ""), to: c.to, sub, goal: c });
+  const VERB: [string, string][] = [["/chapter", "Study"], ["/coding", "Solve a coding problem"], ["/estimation", "Do an estimation drill"], ["/debug", "Climb the debugging ladder"],
+    ["/pr", "Review a pull request"], ["/design", "Practise a design"], ["/practical", "Do a practical round"], ["/repos", "Take on a repository challenge"], ["/ai", "AI-assisted practice"],
+    ["/behavioral", "Work on a STAR story"], ["/deepdive", "Write up your project"], ["/mock", "Do a mock interview"], ["/whyus", "Answer 'why us'"], ["/applications", "Send an application"],
+    ["/companies", "Choose target companies"], ["/mongo", "MongoDB query lab"]];
+  const verb = (c: Check) => { const v = VERB.find(([p]) => c.to.startsWith(p))?.[1]; return v === "Study" ? `Study ${c.label.replace(/ at 80%$/, "")}` : v ?? c.label; };
+  const pick = (c: Check, sub: string) => ({ kind: "goal", label: verb(c), to: c.to, sub, goal: c });
   const now = open(wk.checks)[0];
   if (now) return pick(now, `Week ${wk.n} · ${wk.title}: ${now.have}/${now.need}`);
   const late = open(r.carried)[0];

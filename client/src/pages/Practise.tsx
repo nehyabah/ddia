@@ -66,6 +66,7 @@ export function PractisePage() {
   const { data } = useLoad(() => api.get<Data>("/practise"), []);
   const [mode, setMode] = useState<"deep" | "quick">("deep");
   const [open, setOpen] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
   const [tab, setTab] = useState<"skills" | "library">(() => (new URLSearchParams(location.search).get("tab") === "library" ? "library" : "skills"));
   useEffect(() => {
     const go = () => { setTab("library"); document.getElementById("practise-tabs")?.scrollIntoView({ behavior: "smooth" }); };
@@ -76,8 +77,11 @@ export function PractisePage() {
   return (
     <>
       <h2>Practise</h2>
-      <p className="lede">Organised by engineering skill. <b>Deep</b> work builds real proficiency (coding, debugging, design, practical rounds). <b>Quick</b> revision keeps things fresh on your phone.</p>
+      <p className="lede">Start with this month’s goals. Every track is below, tagged with the month the roadmap gets to it.</p>
       <MonthFocus />
+      {!all && tab !== "library" ? (
+        <button className="ghost" id="practise-tabs" style={{ width: "100%", marginTop: 8 }} onClick={() => setAll(true)}>Browse every exercise by skill</button>
+      ) : (<>
       <div className="seg" id="practise-tabs">
         <button className={tab === "skills" ? "on" : ""} onClick={() => setTab("skills")}>By skill</button>
         <button className={tab === "library" ? "on" : ""} onClick={() => setTab("library")}>Reading library</button>
@@ -127,6 +131,7 @@ export function PractisePage() {
           })}
         </>
       )}
+      </>)}
     </>
   );
 }

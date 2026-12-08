@@ -54,10 +54,8 @@ export function ThisWeekCard() {
         <span className="eyebrow">Month {m.n} · {m.title}</span>
         <span className="rc-status" style={{ color: STATUS_TONE[data.status] }}>● {data.status}</span>
       </div>
-      <div className="rc-row" style={{ alignItems: "baseline" }}>
-        <h3 style={{ margin: "4px 0" }}>Week {w.n}: {w.title}</h3>
-        <span className="small muted">{w.done}/{w.total} done · {fmt(w.from)} – {fmt(w.to)}</span>
-      </div>
+      <h3 style={{ margin: "6px 0 2px" }}>Week {w.n}: {w.title}</h3>
+      <div className="small muted" style={{ marginBottom: 8 }}>{w.done}/{w.total} done · {fmt(w.from)} – {fmt(w.to)}</div>
       <div className="road-line"><i style={{ width: `${data.progress}%` }} />{data.months.map((x, i) => <span key={i} style={{ left: `${(i / data.months.length) * 100}%` }} />)}</div>
       <div className="checks" style={{ marginTop: 10 }}>{w.checks.map((c) => <CheckRow key={c.label} c={c} />)}</div>
       {data.carried.length > 0 && (<>

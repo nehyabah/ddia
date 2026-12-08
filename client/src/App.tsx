@@ -50,8 +50,10 @@ function Shell() {
     { to: "/settings", label: "You", icon: "user", match: ["/notes", "/search"] },
   ];
   // Treat nested routes (e.g. /chapter/3) as part of a tab on the bottom bar.
+  // Whole path segments only: "/pr" must not claim "/progress".
+  const under = (base: string) => pathname === base || pathname.startsWith(base + "/");
   const isActive = (i: NavItem, mobile: boolean) =>
-    (i.end ? pathname === i.to : pathname.startsWith(i.to)) || (i.match ?? []).some((m) => pathname.startsWith(m) && (mobile || !items.some((x) => x.to === m)));
+    (i.end ? pathname === i.to : under(i.to)) || (i.match ?? []).some((m) => under(m) && (mobile || !items.some((x) => x.to === m)));
 
   return (
     <>
