@@ -1366,3 +1366,12 @@ h1,h2,h3,h4,b,strong,.hero h2,.node .num,.tile-stat .v,.s2-num,.welcome h1,.mx-s
 .panel.optcode{display:block;width:100%;text-align:left;color:inherit;cursor:pointer;margin-bottom:10px}
 .panel.optcode.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}
 .panel.optcode.best{border-color:var(--teal)}.panel.optcode.wrong{border-color:var(--red)}
+
+/* ===================== this week (Today) ===================== */
+.thisweek h3{font-size:1.15rem}
+.weekrow{border-top:1px solid var(--line);padding:6px 0}
+.weekrow summary{cursor:pointer;list-style:none;padding:4px 0}
+.weekrow summary::-webkit-details-marker{display:none}
+.weekrow.past summary b{color:var(--muted)}
+.weekrow.now summary b{color:var(--accent)}
+.weekrow .checks{margin:6px 0 4px}

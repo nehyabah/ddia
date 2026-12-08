@@ -1,49 +1,28 @@
-import { Link, useNavigate } from "react-router-dom";
-import { api, type ChapterSummary } from "../api";
+import { useNavigate } from "react-router-dom";
+import { api, type ChapterSummary, type NextStep } from "../api";
 import { useLoad, useProfile } from "../state";
 import { Icon, type IconName } from "../components/ui";
 import { Pic } from "../components/Art";
-import { HomePlan } from "./Prep";
-import { CommitCard } from "./Commitment";
 import { WarmUp, Welcome } from "./Momentum";
-import { RoadmapCard } from "./Career";
-import { CompetencyCard } from "./Progress";
+import { ThisWeekCard } from "./Career";
 
 const BADGE_ICON: Record<string, IconName> = {
   first: "check", combo5: "flame", combo10: "flame", perfect: "star", matcher: "puzzle", reader: "book",
   boss: "skull", master: "trophy", streak7: "flame", goal: "bolt", reviewer: "review", explainer: "mic",
 };
 
-/** Today: what to do now. Everything else lives in Practise, Interview and Progress. */
+/** Today: where you are on the roadmap and the one thing to do next. Everything else lives in Practise, Interview and Progress. */
 export function Home() {
   const nav = useNavigate();
   const { profile } = useProfile();
-  const { data: chapters, error } = useLoad(() => api.get<ChapterSummary[]>("/chapters"), []);
+  const { data: next, error } = useLoad(() => api.get<NextStep>("/next"), []);
   if (error) return <p className="err">{error}</p>;
-  if (!chapters || !profile) return <div className="center">Loading…</div>;
-
-  const next = chapters.find((c) => !c.tag && c.mastery < 80 && !c.locked);
-  // One obvious next step: reviews first, then the next unread/unhealthy chapter.
-  const cta = profile.dueCount > 0
-    ? { label: `Review ${profile.dueCount} due`, to: "/review", sub: "Spaced repetition works best when you review on time." }
-    : next
-        ? { label: next.cardsSeen < next.cardCount ? `Read Ch ${next.id}` : `Quiz Ch ${next.id}`,
-            to: `/chapter/${next.id}${next.cardsSeen < next.cardCount ? "/learn" : "/quiz"}`, sub: `Up next: ${next.title}` }
-        : { label: "Practise", to: "/practise", sub: "Every chapter is healthy. Pick a skill to push to the next level." };
-
+  if (!next || !profile) return <div className="center">Loading…</div>;
   return (
     <>
-      <Welcome cta={cta} onGo={(to) => nav(to)} />
-      <HomePlan />
+      <Welcome cta={next} onGo={(to) => nav(to)} />
+      <ThisWeekCard />
       <WarmUp />
-      <div className="tiles">
-        <div className="tile-stat"><span className="ic3"><Pic name="fire" plain /></span><span><div className="v">{profile.streak}</div><div className="l">day streak</div></span></div>
-        <Link to="/stats" className="tile-stat"><span className="ic3"><Pic name="flash" plain /></span><span><div className="v">Lv {profile.level}</div><div className="l">{profile.need - profile.into} XP to next</div></span></Link>
-        <Link to="/review" className="tile-stat"><span className="ic3"><Pic name="calender" plain /></span><span><div className="v">{profile.dueCount}</div><div className="l">reviews due</div></span></Link>
-      </div>
-      <CommitCard />
-      <CompetencyCard />
-      <RoadmapCard />
     </>
   );
 }

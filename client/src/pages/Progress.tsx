@@ -1,3 +1,6 @@
+import { RoadmapCard } from "./Career";
+import { HomePlan } from "./Prep";
+import { CommitCard } from "./Commitment";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
@@ -58,6 +61,9 @@ export function ProgressPage() {
   return (
     <>
       <h2>Progress</h2>
+      <RoadmapCard />
+      <HomePlan />
+      <CommitCard />
       <p className="lede">Levels come only from what you’ve actually done. Reading and flashcards show recognition (level 1); higher levels need explaining, solving on your own, performing under time pressure and defending decisions.</p>
 
       <section className="panel radarbox">

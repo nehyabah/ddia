@@ -154,3 +154,6 @@ export type WeeklyReport = {
   readiness?: { overall: number; band: string; prev: number | null; focus: string[] } | null;
   commitment?: { kept: number; planned: number; targetMinutes: number; keptStreak: number } | null;
 };
+
+/* ---------- roadmap: the one next step ---------- */
+export type NextStep = { kind: "review" | "goal" | "done"; label: string; to: string; sub: string; goal: { label: string; have: number; need: number; to: string } | null };

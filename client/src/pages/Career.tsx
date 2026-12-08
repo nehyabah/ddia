@@ -9,8 +9,9 @@ import { tone } from "./Readiness";
 
 /* ====================== six-month roadmap ====================== */
 type Check = { label: string; have: number; need: number; to: string };
-type Month = { n: number; phase: string; title: string; target: number; focus: string[]; checks: Check[]; from: string; to: string; done: number; total: number; state: "past" | "now" | "next" };
-type Roadmap = { start: string; end: string; totalWeeks: number; week: number; progress: number; fromTracker: boolean; readiness: number; expectedNow: number; status: string; gap: number; current: number; months: Month[] };
+type Week = { n: number; title: string; checks: Check[]; from: string; to: string; done: number; total: number; state: "past" | "now" | "next" };
+type Month = { n: number; phase: string; title: string; target: number; focus: string[]; checks: Check[]; weeks: Week[]; from: string; to: string; done: number; total: number; state: "past" | "now" | "next" };
+type Roadmap = { start: string; end: string; totalWeeks: number; week: number; progress: number; fromTracker: boolean; readiness: number; expectedNow: number; status: string; gap: number; current: number; currentWeek: number; thisWeek: Week; carried: Check[]; months: Month[] };
 const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" });
 const STATUS_TONE: Record<string, string> = { ahead: "var(--teal)", "on track": "var(--accent)", "slightly behind": "var(--amber)", behind: "var(--red)" };
 
@@ -31,6 +32,43 @@ export function RoadmapCard() {
   );
 }
 
+function CheckRow({ c }: { c: Check }) {
+  return (
+    <Link to={c.to} className={`check ${c.have >= c.need ? "ok" : ""}`}>
+      <span className="ck">{c.have >= c.need ? <Icon name="check" size={12} /> : null}</span>
+      <span className="ck-t">{c.label}</span>
+      <span className="ck-n">{c.have}/{c.need}</span>
+      <span className="ck-bar"><i style={{ width: `${(c.have / c.need) * 100}%` }} /></span>
+    </Link>
+  );
+}
+
+/** Today's anchor: where you are in the six months and this week's goals, plus anything left over from earlier weeks. */
+export function ThisWeekCard() {
+  const { data } = useLoad(() => api.get<Roadmap>("/roadmap"), []);
+  if (!data) return null;
+  const m = data.months[data.current], w = data.thisWeek;
+  return (
+    <section className="panel thisweek">
+      <div className="rc-row">
+        <span className="eyebrow">Month {m.n} · {m.title}</span>
+        <span className="rc-status" style={{ color: STATUS_TONE[data.status] }}>● {data.status}</span>
+      </div>
+      <div className="rc-row" style={{ alignItems: "baseline" }}>
+        <h3 style={{ margin: "4px 0" }}>Week {w.n}: {w.title}</h3>
+        <span className="small muted">{w.done}/{w.total} done · {fmt(w.from)} – {fmt(w.to)}</span>
+      </div>
+      <div className="road-line"><i style={{ width: `${data.progress}%` }} />{data.months.map((x, i) => <span key={i} style={{ left: `${(i / data.months.length) * 100}%` }} />)}</div>
+      <div className="checks" style={{ marginTop: 10 }}>{w.checks.map((c) => <CheckRow key={c.label} c={c} />)}</div>
+      {data.carried.length > 0 && (<>
+        <div className="steplabel" style={{ marginTop: 10 }}><span>Still open from earlier weeks</span></div>
+        <div className="checks">{data.carried.map((c) => <CheckRow key={c.label} c={c} />)}</div>
+      </>)}
+      <Link to="/roadmap" className="linkbtn" style={{ display: "inline-block", marginTop: 10 }}>See the whole roadmap →</Link>
+    </section>
+  );
+}
+
 export function RoadmapPage() {
   const { toast } = useProfile();
   const { data, setData } = useLoad(() => api.get<Roadmap>("/roadmap"), []);
@@ -38,9 +76,9 @@ export function RoadmapPage() {
   if (!data) return <div className="center">Loading…</div>;
   return (
     <>
-      <Link to="/" className="back"><Icon name="back" />Home</Link>
+      <Link to="/" className="back"><Icon name="back" />Today</Link>
       <h2>Your roadmap</h2>
-      <p className="lede">{data.totalWeeks} weeks from {fmt(data.start)} to {fmt(data.end)}{data.fromTracker ? " (your next interview)" : ""}. Each month has a focus, a readiness target and milestones that tick themselves off.</p>
+      <p className="lede">{data.totalWeeks} weeks from {fmt(data.start)} to {fmt(data.end)}{data.fromTracker ? " (your next interview)" : ""}. Each month has a focus and a readiness target; each week has goals that tick themselves off as you practise.</p>
       <section className="panel roadsum">
         <div>
           <div className="eyebrow">Week {data.week} of {data.totalWeeks}</div>
@@ -67,16 +105,12 @@ export function RoadmapPage() {
             {m.state !== "next" || m.n <= data.current + 2 ? (
               <>
                 <div className="themegrid" style={{ margin: "8px 0" }}>{m.focus.map((f) => <span key={f} className="themechip">{f}</span>)}</div>
-                <div className="checks">
-                  {m.checks.map((c) => (
-                    <Link key={c.label} to={c.to} className={`check ${c.have >= c.need ? "ok" : ""}`}>
-                      <span className="ck">{c.have >= c.need ? <Icon name="check" size={12} /> : null}</span>
-                      <span className="ck-t">{c.label}</span>
-                      <span className="ck-n">{c.have}/{c.need}</span>
-                      <span className="ck-bar"><i style={{ width: `${(c.have / c.need) * 100}%` }} /></span>
-                    </Link>
-                  ))}
-                </div>
+                {m.weeks.map((w) => (
+                  <details key={w.n} className={`weekrow ${w.state}`} open={w.state === "now"}>
+                    <summary><b>Week {w.n}: {w.title}</b><small className="muted"> · {fmt(w.from)} – {fmt(w.to)} · {w.done}/{w.total}{w.state === "now" ? " · this week" : ""}</small></summary>
+                    <div className="checks">{w.checks.map((c) => <CheckRow key={c.label} c={c} />)}</div>
+                  </details>
+                ))}
               </>
             ) : null}
           </section>

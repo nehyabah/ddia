@@ -508,3 +508,17 @@ test("reset clears every kind of progress but keeps the login and job applicatio
   const user = db.prepare("SELECT xp, streak, prep_start FROM users WHERE id = ?").get(u) as { xp: number; streak: number; prep_start: string | null };
   assert.deepEqual([user.xp, user.streak, user.prep_start], [0, 0, null]);
 });
+
+test("next step: due reviews first, then this week's least-done goal", async () => {
+  const { nextStep } = await import("../src/routes/career.js");
+  const u = newUser("next");
+  const first = nextStep(u);
+  assert.equal(first.kind, "goal");
+  assert.ok(first.sub.startsWith("Week 1"), first.sub);
+  assert.ok(first.goal && first.goal.have < first.goal.need);
+  const q = (db.prepare("SELECT id FROM questions LIMIT 1").get() as { id: number }).id;
+  db.prepare("INSERT INTO question_srs (user_id, question_id, box, due_at, reps, lapses, updated_at) VALUES (?, ?, 1, ?, 1, 0, ?)").run(u, q, Date.now() - 1000, Date.now());
+  const r = nextStep(u);
+  assert.equal(r.kind, "review");
+  assert.equal(r.to, "/review");
+});

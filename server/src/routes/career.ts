@@ -3,9 +3,9 @@ import path from "node:path";
 import { Router } from "express";
 import { ROOT, db } from "../db.js";
 import { HttpError, str } from "../http.js";
-import { BADGES, addXP, localDay, masteryByChapter } from "../progress.js";
+import { BADGES, addXP, dueCount, localDay, masteryByChapter } from "../progress.js";
 import { onGraded, registerReference } from "./ai.js";
-import { content } from "./prep.js";
+import { codingDue, content } from "./prep.js";
 import { computeReadiness } from "./readiness.js";
 
 /* ============================================================
@@ -370,6 +370,27 @@ export function roadmap(u: number) {
   };
 }
 career.get("/roadmap", (req, res) => res.json(roadmap(req.userId!)));
+/** The single next thing to do: due reviews first (they decay), then the goal you are furthest behind on this week,
+ *  then anything carried over from past weeks, then a head start on next week. */
+export function nextStep(u: number) {
+  const due = dueCount(u);
+  if (due > 0) return { kind: "review", label: `Review ${due} due`, to: "/review", sub: "Spaced repetition works best when you review on time.", goal: null };
+  const cdue = codingDue(u);
+  if (cdue > 0) return { kind: "review", label: `Re-solve ${cdue} coding ${cdue === 1 ? "problem" : "problems"}`, to: "/coding?due=1", sub: "From memory, so they stick.", goal: null };
+  const r = roadmap(u);
+  const open = (cs: Check[]) => cs.filter((c) => c.have < c.need).sort((a, b) => a.have / a.need - b.have / b.need);
+  const wk = r.thisWeek;
+  const pick = (c: Check, sub: string) => ({ kind: "goal", label: c.label.replace(/ at 80%$/, ""), to: c.to, sub, goal: c });
+  const now = open(wk.checks)[0];
+  if (now) return pick(now, `Week ${wk.n} · ${wk.title}: ${now.have}/${now.need}`);
+  const late = open(r.carried)[0];
+  if (late) return pick(late, `Catching up from an earlier week: ${late.have}/${late.need}`);
+  const after = r.months.flatMap((m) => m.weeks).find((w) => w.state === "next" && open(w.checks).length);
+  if (after) { const c = open(after.checks)[0]; return pick(c, `Week ${wk.n} done. Head start on week ${after.n}: ${c.have}/${c.need}`); }
+  return { kind: "done", label: "Practise", to: "/practise", sub: "Every roadmap goal is done. Keep your skills sharp.", goal: null };
+}
+career.get("/next", (req, res) => res.json(nextStep(req.userId!)));
+
 career.put("/roadmap/start", (req, res) => {
   const d = String(req.body?.start ?? "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new HttpError(400, "Date must be YYYY-MM-DD");
