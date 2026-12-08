@@ -12,7 +12,6 @@ process.env.DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ddia-test
 
 const { db, seedContent } = await import("../src/db.js");
 const { levelInfo, schedule, masteryByChapter } = await import("../src/progress.js");
-const { seedJava } = await import("../src/routes/java.js");
 const { seedPuzzles } = await import("../src/routes/puzzles.js");
 const { content, loadPrep, sameResult } = await import("../src/routes/prep.js");
 const { chapterLocks } = await import("../src/routes/study.js");
@@ -22,7 +21,7 @@ const { summary: commit } = await import("../src/routes/accountability.js");
 const { practical, loadPractical } = await import("../src/routes/prep.js");
 const { Aggregator, Query } = await import("mingo");
 
-seedContent(); seedJava(); seedPuzzles(); loadPrep(); loadPractical();
+seedContent(); seedPuzzles(); loadPrep(); loadPractical();
 const newUser = (name: string) => Number(db.prepare("INSERT INTO users (username, pw_hash) VALUES (?, 'x')").run(name).lastInsertRowid);
 
 test("levels grow by 35% per level", () => {
@@ -219,11 +218,39 @@ test("roadmap: six months with targets, milestones and an honest status", async 
   const u = newUser("roadmap");
   const r = roadmap(u);
   assert.equal(r.months.length, 6);
-  assert.equal(r.totalWeeks, 26);
+  assert.equal(r.totalWeeks, 24);
   assert.ok(r.months.every((m, i) => i === 0 || m.target > r.months[i - 1].target), "targets rise");
   assert.equal(r.current, 0);
   assert.ok(["ahead", "on track", "slightly behind", "behind"].includes(r.status));
   for (const m of r.months) for (const c of m.checks) assert.ok(c.have <= c.need && c.need > 0, `${m.title}: ${c.label}`);
+  // Four weeks a month, numbered 1-24, each goal growing or holding from one week to the next.
+  const weeks = r.months.flatMap((m) => m.weeks);
+  assert.deepEqual(weeks.map((w) => w.n), Array.from({ length: 24 }, (_, i) => i + 1));
+  const seen = new Map<string, number>();
+  for (const w of weeks) for (const c of w.checks) { assert.ok(c.need >= (seen.get(c.label) ?? 0), `${c.label} shrinks in week ${w.n}`); seen.set(c.label, c.need); assert.ok(c.to.startsWith("/") && !c.to.includes("#"), c.to); }
+  assert.equal(r.currentWeek, 0);
+  assert.equal(r.thisWeek.n, 1);
+  assert.equal(r.thisWeek.state, "now");
+  assert.deepEqual(r.carried, []);
+  // MongoDB goals only appear when that company pack is on.
+  assert.ok(!weeks.some((w) => w.checks.some((c) => c.label.includes("MongoDB"))));
+  db.prepare("UPDATE users SET target_companies = ? WHERE id = ?").run(JSON.stringify(["mongodb"]), u);
+  assert.ok(roadmap(u).months.flatMap((m) => m.weeks).some((w) => w.checks.some((c) => c.label.includes("MongoDB"))));
+});
+
+test("roadmap: unfinished goals from past weeks carry into this week", async () => {
+  const { roadmap } = await import("../src/routes/career.js");
+  const u = newUser("roadmap-carry");
+  const d = new Date(Date.now() - 23 * 86400000); const p = (x: number) => String(x).padStart(2, "0");
+  db.prepare("UPDATE users SET prep_start = ? WHERE id = ?").run(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, u);
+  const r = roadmap(u);
+  assert.equal(r.thisWeek.n, 4);
+  // Week 2's chapter goal is not repeated in week 4, so it carries over, once.
+  const ch = r.carried.filter((c) => c.label === "DDIA Ch 1-2 at 80%");
+  assert.equal(ch.length, 1);
+  assert.equal(ch[0].need, 2);
+  assert.equal(ch[0].to, "/chapter/1");
+  assert.ok(!r.carried.some((c) => r.thisWeek.checks.some((t) => t.label === c.label)));
 });
 
 test("applications: the next interview round drives the plan countdown and a prep task", async () => {
@@ -292,10 +319,9 @@ test("proficiency: ingesting twice never duplicates evidence", async () => {
 });
 
 test("taxonomy: every content item maps to known skills", async () => {
-  const { SKILL, CHAPTER_SKILLS, javaSkills, puzzleSkills, codingSkills, designSkills } = await import("../src/skills.js");
+  const { SKILL, CHAPTER_SKILLS, puzzleSkills, codingSkills, designSkills } = await import("../src/skills.js");
   const known = (xs: string[], what: string) => { assert.ok(xs.length > 0, what); for (const x of xs) assert.ok(SKILL.has(x), `${what}: unknown skill ${x}`); };
   for (const { id } of db.prepare("SELECT id FROM chapters").all() as { id: number }[]) known(CHAPTER_SKILLS[id] ?? [], `chapter ${id}`);
-  for (const { topic } of db.prepare("SELECT DISTINCT topic FROM java_challenges").all() as { topic: string }[]) known(javaSkills(topic), `java ${topic}`);
   for (const r of db.prepare("SELECT DISTINCT track, topic FROM puzzles").all() as { track: string; topic: string }[]) known(puzzleSkills(r.track, r.topic), `puzzle ${r.topic}`);
   for (const p of content.coding) known(codingSkills(p as never), `coding ${p.id}`);
   for (const p of content.design) known(designSkills(p.type), `design ${p.id}`);
