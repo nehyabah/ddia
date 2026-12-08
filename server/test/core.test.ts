@@ -256,3 +256,47 @@ test("content: estimation answers, deep dive and networking/OS chapters load", a
     assert.equal(locks.get(20)?.locked, true, "Networking II waits for Networking I");
   }
 });
+
+test("proficiency: recall alone caps at level 1; levels follow real evidence", async () => {
+  const { proficiency } = await import("../src/routes/proficiency.js");
+  const u = newUser("prof");
+  const now = Date.now(), day = new Date().toISOString().slice(0, 10);
+  // 25 correct recall answers on replication (Ch 5)
+  for (const { id } of db.prepare("SELECT id FROM questions WHERE chapter_id = 5 LIMIT 25").all() as { id: number }[])
+    db.prepare("INSERT INTO attempts (user_id, question_id, correct, mode, day, created_at) VALUES (?, ?, 1, 'quiz', ?, ?)").run(u, id, day, now);
+  let p = proficiency(u);
+  const rep = () => p.skills.find((s) => s.id === "dist.replication")!.independent;
+  assert.equal(rep().level, 1, "flashcards/quizzes never exceed level 1");
+  // A reviewed explanation scoring 8/10 on a replication card → level 2
+  const card = db.prepare("SELECT id FROM cards WHERE chapter_id = 5 LIMIT 1").get() as { id: number };
+  db.prepare("INSERT INTO ai_grades (user_id, kind, ref_id, answer, score, result, day, created_at) VALUES (?, 'card', ?, 'x', 8, '{}', ?, ?)").run(u, String(card.id), day, now);
+  p = proficiency(u);
+  assert.equal(rep().level, 2);
+  // Two DP problems solved first try, independently → dsa.dp level 4
+  for (const pid of ["code-25", "code-26"]) db.prepare("INSERT INTO coding_progress (user_id, problem_id, attempts, best_passed, total, solved, first_try, updated_at) VALUES (?, ?, 1, 5, 5, 1, 1, ?)").run(u, pid, now);
+  p = proficiency(u);
+  const dp = p.skills.find((s) => s.id === "dsa.dp")!.independent;
+  assert.ok(dp.level >= 4, `dp level ${dp.level} (${dp.why})`);
+  assert.equal(p.skills.find((s) => s.id === "ai.agents")!.independent.level, 0, "no evidence → level 0, not a guess");
+  assert.equal(p.aiEvidence, 0);
+});
+
+test("proficiency: ingesting twice never duplicates evidence", async () => {
+  const { ingest } = await import("../src/routes/proficiency.js");
+  const u = newUser("ingest");
+  const q = db.prepare("SELECT id FROM questions LIMIT 3").all() as { id: number }[];
+  for (const { id } of q) db.prepare("INSERT INTO attempts (user_id, question_id, correct, mode, day, created_at) VALUES (?, ?, 1, 'quiz', '2026-01-01', ?)").run(u, id, Date.now());
+  ingest(u); const n1 = (db.prepare("SELECT COUNT(*) n FROM evidence WHERE user_id = ?").get(u) as { n: number }).n;
+  ingest(u); const n2 = (db.prepare("SELECT COUNT(*) n FROM evidence WHERE user_id = ?").get(u) as { n: number }).n;
+  assert.ok(n1 > 0); assert.equal(n2, n1);
+});
+
+test("taxonomy: every content item maps to known skills", async () => {
+  const { SKILL, CHAPTER_SKILLS, javaSkills, puzzleSkills, codingSkills, designSkills } = await import("../src/skills.js");
+  const known = (xs: string[], what: string) => { assert.ok(xs.length > 0, what); for (const x of xs) assert.ok(SKILL.has(x), `${what}: unknown skill ${x}`); };
+  for (const { id } of db.prepare("SELECT id FROM chapters").all() as { id: number }[]) known(CHAPTER_SKILLS[id] ?? [], `chapter ${id}`);
+  for (const { topic } of db.prepare("SELECT DISTINCT topic FROM java_challenges").all() as { topic: string }[]) known(javaSkills(topic), `java ${topic}`);
+  for (const r of db.prepare("SELECT DISTINCT track, topic FROM puzzles").all() as { track: string; topic: string }[]) known(puzzleSkills(r.track, r.topic), `puzzle ${r.topic}`);
+  for (const p of content.coding) known(codingSkills(p as never), `coding ${p.id}`);
+  for (const p of content.design) known(designSkills(p.type), `design ${p.id}`);
+});

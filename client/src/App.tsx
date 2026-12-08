@@ -30,6 +30,7 @@ import { MockPage, PrepHome } from "./pages/Prep";
 import { CommitmentPage } from "./pages/Commitment";
 import { PracticalList, PracticalPlay } from "./pages/Practical";
 import { HistoryPage } from "./pages/HistoryPage";
+import { ProgressPage } from "./pages/Progress";
 import { ApplicationsPage, DeepDivePage, EstimationList, EstimationPlay, RoadmapPage, WhyUsPage } from "./pages/Career";
 
 type NavItem = { to: string; label: string; icon: IconName; badge?: number; end?: boolean; desktopOnly?: boolean; mobileOnly?: boolean; match?: string[] };
@@ -49,7 +50,7 @@ function Shell() {
     { to: "/stats", label: "Stats", icon: "chart", desktopOnly: true, match: ["/report", "/readiness"] },
     { to: "/notes", label: "Notes", icon: "notes", desktopOnly: true },
     { to: "/search", label: "Search", icon: "search", desktopOnly: true },
-    { to: "/settings", label: "You", icon: "user", match: ["/notes", "/search", "/stats", "/report", "/readiness", "/history", "/commitment"] },
+    { to: "/settings", label: "You", icon: "user", match: ["/notes", "/search", "/stats", "/report", "/readiness", "/history", "/commitment", "/progress"] },
   ];
   // Treat nested routes (e.g. /chapter/3) as part of a tab on the bottom bar.
   const isActive = (i: NavItem, mobile: boolean) =>
@@ -133,6 +134,7 @@ export function App() {
           <Route path="/prep" element={<PrepHome />} />
           <Route path="/commitment" element={<CommitmentPage />} />
           <Route path="/history" element={<HistoryPage />} />
+          <Route path="/progress" element={<ProgressPage />} />
           <Route path="/roadmap" element={<RoadmapPage />} />
           <Route path="/applications" element={<ApplicationsPage />} />
           <Route path="/deepdive" element={<DeepDivePage />} />

@@ -1232,3 +1232,52 @@ h1,h2,h3,h4,b,strong,.hero h2,.node .num,.tile-stat .v,.s2-num,.welcome h1,.mx-s
 .refsheet{padding:6px 16px 10px}
 .estform small{display:block;margin-top:6px}
 .listrow.due{border-color:color-mix(in srgb,var(--amber) 45%,transparent)}
+
+/* ===================== engineering progress ===================== */
+.compcard{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 4px;text-decoration:none;color:inherit}
+.compcard:active{transform:scale(.98);opacity:.85}
+.cc2-l{display:grid;gap:2px;min-width:0}
+.cc2-l .eyebrow,.radarbox .eyebrow{font-size:.7rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.cc2-l b{font-size:1.6rem;font-weight:600;letter-spacing:-.02em}.cc2-l b small{font-size:.85rem;color:var(--muted);font-weight:500}
+.cc2-l small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.radar{display:block;flex:none;overflow:visible}
+.radar .grid{fill:none;stroke:var(--line);stroke-width:1}
+.radar .ind{fill:color-mix(in srgb,var(--accent) 22%,transparent);stroke:var(--accent);stroke-width:2;stroke-linejoin:round}
+.radar .ai{fill:color-mix(in srgb,var(--orange) 15%,transparent);stroke:var(--orange);stroke-width:1.5;stroke-dasharray:4 3}
+.radar text{font-size:11px;fill:var(--ink);font-family:var(--body)}.radar text.muted{fill:var(--muted)}
+.radarbox{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
+.radarbox .radar{max-width:100%;height:auto}
+.rb-side{display:grid;gap:4px;min-width:140px}
+.rb-big{font-size:2.2rem;font-weight:600;letter-spacing:-.03em}.rb-big small{font-size:.9rem;color:var(--muted);font-weight:500}
+.rlegend{display:flex;gap:12px;font-size:.76rem;color:var(--muted);margin-top:4px}
+.rlegend i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.rlegend i.ind,.mr-bars i.ind{background:var(--accent)}.rlegend i.ai,.mr-bars i.ai{background:var(--orange)}
+.modes-row,.alloc-row{display:grid;grid-template-columns:minmax(0,120px) 1fr 54px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--glass-line)}
+.modes-row:last-of-type,.alloc-row:last-of-type{border-bottom:0}
+.mr-n{display:grid;font-size:.86rem;font-weight:500}.mr-n small{font-size:.68rem;color:var(--muted);font-weight:400}
+.mr-bars{display:grid;gap:3px}.mr-bars i{display:block;height:6px;border-radius:3px;min-width:2px}
+.mr-v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.mr-v small{color:var(--muted);font-weight:400;font-size:.72rem}
+.lvchip{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:600;flex:none}
+.skillmap{padding:12px 14px}
+.heat-row{display:grid;grid-template-columns:92px 1fr;gap:8px;align-items:start;padding:5px 0}
+.heat-h{font-size:.76rem;font-weight:600;padding-top:6px}
+.heat-cells{display:flex;flex-wrap:wrap;gap:4px}
+.hc{width:28px;height:28px;border-radius:7px;border:0;font-size:.72rem;font-weight:600;color:var(--ink);padding:0}
+.hc.on{outline:2px solid var(--ink);outline-offset:1px}
+.hc.empty{background:transparent!important;border:1px dashed var(--line2)}
+.heat-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:.7rem;color:var(--muted);margin-top:10px}
+.heat-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:middle}
+.heat-legend i.dashed{border:1px dashed var(--line2)}
+.skilldetail{margin-top:12px;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--surface) 70%,transparent);border:1px solid var(--glass-line);animation:pagein .25s ease}
+.sd-h{display:flex;justify-content:space-between;align-items:center}
+.sd-levels{display:flex;gap:4px;margin-top:8px}
+.sd-levels span{flex:1;text-align:center;font-size:.72rem;padding:4px 0;border-radius:6px;background:var(--surface3);color:var(--muted)}
+.sd-levels span.on{background:var(--accent);color:var(--onAccent)}
+.sd-levels span.lost{background:var(--amberSoft);color:var(--amber)}
+.pw-row.asbtn{width:100%;border:0;background:none;text-align:left;color:var(--ink);cursor:pointer}
+.alloc-bar{position:relative;height:8px;border-radius:4px;background:var(--line)}
+.alloc-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--accent)}
+.alloc-bar b{position:absolute;top:-4px;width:2px;height:16px;background:var(--ink);opacity:.5;margin-left:-1px}
+.allocform{display:grid;gap:6px;margin-top:8px}
+.allocform label{display:grid;grid-template-columns:1fr 90px;align-items:center;gap:8px;font-size:.86rem}
+.allocform .field{margin:0}

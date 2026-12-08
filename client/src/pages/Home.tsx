@@ -8,6 +8,7 @@ import { HomePlan } from "./Prep";
 import { CommitCard } from "./Commitment";
 import { WarmUp, Welcome } from "./Momentum";
 import { RoadmapCard } from "./Career";
+import { CompetencyCard } from "./Progress";
 
 const BADGE_ICON: Record<string, IconName> = {
   first: "check", combo5: "flame", combo10: "flame", perfect: "star", matcher: "puzzle", reader: "book",
@@ -81,6 +82,7 @@ export function Home() {
         <Link to="/java" className="tile-stat"><span className="ic3"><Pic name="computer" plain /></span><span><div className="v">{profile.javaDue}</div><div className="l">Java due</div></span></Link>
       </div>
 
+      <CompetencyCard />
       <RoadmapCard />
       <WarmUp />
       <CommitCard />
