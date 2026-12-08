@@ -1338,3 +1338,4 @@ h1,h2,h3,h4,b,strong,.hero h2,.node .num,.tile-stat .v,.s2-num,.welcome h1,.mx-s
 .is-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .issue.missed b{color:var(--red)}
 .issue p{margin:4px 0 0}
+.back{white-space:nowrap}.back svg{width:16px;height:16px;flex:none}

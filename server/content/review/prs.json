@@ -1,0 +1,5460 @@
+[
+ {
+  "id": "pr-01",
+  "title": "Support partial refunds on orders",
+  "level": "easy",
+  "author": "human",
+  "description": "## Summary\nAdds partial refunds. Support can now pass an `amount` (in dollars) to refund part of an order instead of the full total.\n\n- New optional `amount` param on `refundOrder`\n- Falls back to full refund when omitted\n\nTested manually on staging with a $19.99 order.",
+  "context": "All money is stored as integer cents (`*_cents` columns). `paymentGateway.refund` takes cents.",
+  "files": [
+   {
+    "path": "src/orders/refund.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 36,
+      "type": "ctx",
+      "text": "import { db } from '../db';"
+     },
+     {
+      "n": 37,
+      "type": "ctx",
+      "text": "import { logger } from '../logger';"
+     },
+     {
+      "n": 38,
+      "type": "ctx",
+      "text": "import { paymentGateway } from '../payments/gateway';"
+     },
+     {
+      "n": 39,
+      "type": "ctx",
+      "text": "import { Order } from './types';"
+     },
+     {
+      "n": 40,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 40,
+      "type": "del",
+      "text": "export async function refundOrder(order: Order): Promise<void> {"
+     },
+     {
+      "n": 40,
+      "type": "del",
+      "text": "  await paymentGateway.refund(order.chargeId, order.totalCents);"
+     },
+     {
+      "n": 40,
+      "type": "del",
+      "text": "  await db.orders.update(order.id, { status: 'refunded' });"
+     },
+     {
+      "n": 41,
+      "type": "add",
+      "text": "export async function refundOrder(order: Order, amount?: number): Promise<void> {"
+     },
+     {
+      "n": 42,
+      "type": "add",
+      "text": "  if (order.status === 'cancelled') {"
+     },
+     {
+      "n": 43,
+      "type": "add",
+      "text": "    throw new Error('Cannot refund a cancelled order');"
+     },
+     {
+      "n": 44,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 45,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 46,
+      "type": "add",
+      "text": "  const refundCents = amount ? amount * 100 : order.totalCents;"
+     },
+     {
+      "n": 47,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 48,
+      "type": "add",
+      "text": "  await paymentGateway.refund(order.chargeId, refundCents);"
+     },
+     {
+      "n": 49,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 50,
+      "type": "add",
+      "text": "  const refundedCents = order.refundedCents + refundCents;"
+     },
+     {
+      "n": 51,
+      "type": "add",
+      "text": "  await db.orders.update(order.id, {"
+     },
+     {
+      "n": 52,
+      "type": "add",
+      "text": "    refundedCents,"
+     },
+     {
+      "n": 53,
+      "type": "add",
+      "text": "    status: 'refunded',"
+     },
+     {
+      "n": 54,
+      "type": "add",
+      "text": "  });"
+     },
+     {
+      "n": 55,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 56,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 57,
+      "type": "ctx",
+      "text": "export async function cancelOrder(order: Order): Promise<void> {"
+     },
+     {
+      "n": 58,
+      "type": "ctx",
+      "text": "  if (order.status !== 'pending') {"
+     },
+     {
+      "n": 59,
+      "type": "ctx",
+      "text": "    throw new Error('Only pending orders can be cancelled');"
+     },
+     {
+      "n": 60,
+      "type": "ctx",
+      "text": "  }"
+     },
+     {
+      "n": 61,
+      "type": "ctx",
+      "text": "  await db.orders.update(order.id, { status: 'cancelled' });"
+     },
+     {
+      "n": 62,
+      "type": "ctx",
+      "text": "  logger.info('order cancelled', { orderId: order.id });"
+     },
+     {
+      "n": 63,
+      "type": "ctx",
+      "text": "}"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/orders/refund.ts",
+    "from": 48,
+    "to": 50,
+    "severity": "critical",
+    "category": "logic",
+    "title": "No cap against remaining refundable amount",
+    "why": "Nothing checks refundCents <= totalCents - refundedCents. Repeated or oversized partial refunds are sent straight to the gateway.",
+    "consequence": "Support can refund more than the customer paid (money leaves the business), or double-refund on a retried request.",
+    "fix": "Compute remaining = totalCents - refundedCents; reject if refundCents <= 0 or > remaining, before calling the gateway."
+   },
+   {
+    "id": "i2",
+    "file": "src/orders/refund.ts",
+    "from": 46,
+    "to": 46,
+    "severity": "major",
+    "category": "edge-case",
+    "title": "Float dollars to cents without rounding; amount=0 becomes full refund",
+    "why": "19.99 * 100 === 1998.9999999999998, a non-integer passed to an API expecting integer cents. Also `amount ? ...` treats 0 as \"not provided\" and refunds the full order.",
+    "consequence": "Gateway rejects or truncates to 1998 cents; a refund of 0 accidentally refunds everything.",
+    "fix": "Accept cents as an integer (amountCents), validate Number.isInteger, and use `amountCents !== undefined` rather than truthiness."
+   },
+   {
+    "id": "i3",
+    "file": "src/orders/refund.ts",
+    "from": 53,
+    "to": 53,
+    "severity": "minor",
+    "category": "logic",
+    "title": "Partial refund marks order fully refunded",
+    "why": "Status is set to \"refunded\" even when only part of the total was returned.",
+    "consequence": "Order lists and reports show fully refunded orders; further partial refunds or fulfilment may be blocked incorrectly.",
+    "fix": "Set 'partially_refunded' when refundedCents < totalCents, 'refunded' only when equal."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/orders/refund.ts",
+    "from": 44,
+    "to": 44,
+    "note": "Guard clause with a throw is the established pattern in this module; plain Error is fine here because the caller maps it to a 409."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-02",
+  "title": "Add debug logging to login flow",
+  "level": "easy",
+  "author": "human",
+  "description": "We keep getting tickets about failed logins we cannot reproduce. This adds structured logging around `login()` so we can trace what happened.\n\nNo behaviour change.",
+  "files": [
+   {
+    "path": "src/auth/login.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 6,
+      "type": "ctx",
+      "text": "import bcrypt from 'bcrypt';"
+     },
+     {
+      "n": 7,
+      "type": "ctx",
+      "text": "import { Request, Response } from 'express';"
+     },
+     {
+      "n": 8,
+      "type": "ctx",
+      "text": "import { users } from '../users/repo';"
+     },
+     {
+      "n": 9,
+      "type": "ctx",
+      "text": "import { sessions } from './sessions';"
+     },
+     {
+      "n": 10,
+      "type": "ctx",
+      "text": "import { logger } from '../logger';"
+     },
+     {
+      "n": 11,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 12,
+      "type": "ctx",
+      "text": "const BCRYPT_ROUNDS = 12;"
+     },
+     {
+      "n": 13,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 14,
+      "type": "ctx",
+      "text": "export async function login(req: Request, res: Response) {"
+     },
+     {
+      "n": 15,
+      "type": "ctx",
+      "text": "  const { email, password } = req.body;"
+     },
+     {
+      "n": 16,
+      "type": "add",
+      "text": "  logger.info('login attempt', { body: req.body, ip: req.ip });"
+     },
+     {
+      "n": 17,
+      "type": "ctx",
+      "text": "  const user = await users.findByEmail(email);"
+     },
+     {
+      "n": 18,
+      "type": "ctx",
+      "text": "  if (!user) {"
+     },
+     {
+      "n": 18,
+      "type": "del",
+      "text": "    return res.status(401).json({ error: 'Invalid credentials' });"
+     },
+     {
+      "n": 19,
+      "type": "add",
+      "text": "    logger.warn('login failed: no such user', { email });"
+     },
+     {
+      "n": 20,
+      "type": "add",
+      "text": "    return res.status(404).json({ error: 'No account for this email' });"
+     },
+     {
+      "n": 21,
+      "type": "ctx",
+      "text": "  }"
+     },
+     {
+      "n": 22,
+      "type": "ctx",
+      "text": "  const ok = await bcrypt.compare(password, user.passwordHash);"
+     },
+     {
+      "n": 23,
+      "type": "ctx",
+      "text": "  if (!ok) {"
+     },
+     {
+      "n": 24,
+      "type": "add",
+      "text": "    logger.warn('login failed: bad password', { email, attempted: password });"
+     },
+     {
+      "n": 25,
+      "type": "ctx",
+      "text": "    return res.status(401).json({ error: 'Invalid credentials' });"
+     },
+     {
+      "n": 26,
+      "type": "ctx",
+      "text": "  }"
+     },
+     {
+      "n": 27,
+      "type": "ctx",
+      "text": "  const token = await sessions.create(user.id);"
+     },
+     {
+      "n": 28,
+      "type": "add",
+      "text": "  logger.info('login ok', { userId: user.id, token });"
+     },
+     {
+      "n": 29,
+      "type": "ctx",
+      "text": "  res.cookie('sid', token, { httpOnly: true, secure: true });"
+     },
+     {
+      "n": 30,
+      "type": "ctx",
+      "text": "  return res.json({ ok: true });"
+     },
+     {
+      "n": 31,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 32,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 33,
+      "type": "ctx",
+      "text": "export async function logout(req: Request, res: Response) {"
+     },
+     {
+      "n": 34,
+      "type": "ctx",
+      "text": "  await sessions.destroy(req.cookies.sid);"
+     },
+     {
+      "n": 35,
+      "type": "ctx",
+      "text": "  res.clearCookie('sid');"
+     },
+     {
+      "n": 36,
+      "type": "ctx",
+      "text": "  return res.status(204).end();"
+     },
+     {
+      "n": 37,
+      "type": "ctx",
+      "text": "}"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/auth/login.ts",
+    "from": 16,
+    "to": 16,
+    "severity": "critical",
+    "category": "security",
+    "title": "Plaintext password logged via req.body",
+    "why": "Logging the whole body includes the password field.",
+    "consequence": "Every user password ends up in the log pipeline, readable by anyone with log access and retained for months; a breach-reportable incident.",
+    "fix": "Log only explicit safe fields (email hash, ip). Add a redaction list for password/token keys in the logger."
+   },
+   {
+    "id": "i2",
+    "file": "src/auth/login.ts",
+    "from": 24,
+    "to": 24,
+    "severity": "critical",
+    "category": "security",
+    "title": "Wrong passwords logged in plaintext",
+    "why": "Failed attempts are often typos of the real password or passwords for other sites.",
+    "consequence": "Leaks near-valid credentials into logs.",
+    "fix": "Remove `attempted` entirely."
+   },
+   {
+    "id": "i3",
+    "file": "src/auth/login.ts",
+    "from": 28,
+    "to": 28,
+    "severity": "major",
+    "category": "security",
+    "title": "Session token logged",
+    "why": "The session id is a bearer credential.",
+    "consequence": "Anyone reading logs can hijack live sessions.",
+    "fix": "Log user id only, or a truncated hash of the token."
+   },
+   {
+    "id": "i4",
+    "file": "src/auth/login.ts",
+    "from": 20,
+    "to": 20,
+    "severity": "major",
+    "category": "security",
+    "title": "Account enumeration via 404 + distinct message",
+    "why": "Changing the unknown-user response to 404 with a different message lets attackers tell which emails are registered. It also contradicts \"no behaviour change\" and breaks clients that handle 401.",
+    "consequence": "Enables targeted credential stuffing and phishing; mobile client shows a generic error screen for 404.",
+    "fix": "Keep identical 401 + message for both cases."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/auth/login.ts",
+    "from": 12,
+    "to": 12,
+    "note": "Unchanged context; 12 bcrypt rounds is a reasonable cost factor. Not part of this PR."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-03",
+  "title": "Orders admin: sortable columns and status filter",
+  "level": "medium",
+  "author": "human",
+  "description": "Admin order table can now be sorted by any column and filtered by status.\n\n`GET /admin/orders?sort=created_at&dir=desc&status=paid`",
+  "context": "Uses node-postgres (`pg`). Orders table has ~40M rows.",
+  "files": [
+   {
+    "path": "src/admin/orders.repo.js",
+    "language": "js",
+    "lines": [
+     {
+      "n": 1,
+      "type": "ctx",
+      "text": "const { pool } = require('../db');"
+     },
+     {
+      "n": 2,
+      "type": "add",
+      "text": "const TABLE = 'orders';"
+     },
+     {
+      "n": 3,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 3,
+      "type": "del",
+      "text": "async function listOrders() {"
+     },
+     {
+      "n": 3,
+      "type": "del",
+      "text": "  const { rows } = await pool.query('SELECT * FROM orders ORDER BY created_at DESC LIMIT 50');"
+     },
+     {
+      "n": 4,
+      "type": "add",
+      "text": "async function listOrders({ sort = 'created_at', dir = 'desc', status }) {"
+     },
+     {
+      "n": 5,
+      "type": "add",
+      "text": "  const params = [];"
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": "  let sql = 'SELECT * FROM ' + TABLE;"
+     },
+     {
+      "n": 7,
+      "type": "add",
+      "text": "  if (status) {"
+     },
+     {
+      "n": 8,
+      "type": "add",
+      "text": "    params.push(status);"
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "    sql += ' WHERE status = $1';"
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 11,
+      "type": "add",
+      "text": "  sql += ' ORDER BY ' + sort + ' ' + dir;"
+     },
+     {
+      "n": 12,
+      "type": "add",
+      "text": "  const { rows } = await pool.query(sql, params);"
+     },
+     {
+      "n": 13,
+      "type": "ctx",
+      "text": "  return rows;"
+     },
+     {
+      "n": 14,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 15,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 16,
+      "type": "ctx",
+      "text": "module.exports = { listOrders };"
+     },
+     {
+      "n": 17,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 18,
+      "type": "ctx",
+      "text": "async function getOrder(id) {"
+     },
+     {
+      "n": 19,
+      "type": "ctx",
+      "text": "  const { rows } = await pool.query('SELECT * FROM orders WHERE id = $1', [id]);"
+     },
+     {
+      "n": 20,
+      "type": "ctx",
+      "text": "  return rows[0] ?? null;"
+     },
+     {
+      "n": 21,
+      "type": "ctx",
+      "text": "}"
+     }
+    ]
+   },
+   {
+    "path": "src/admin/orders.routes.js",
+    "language": "js",
+    "lines": [
+     {
+      "n": 2,
+      "type": "ctx",
+      "text": "const express = require('express');"
+     },
+     {
+      "n": 3,
+      "type": "ctx",
+      "text": "const { requireAdmin } = require('../auth/middleware');"
+     },
+     {
+      "n": 4,
+      "type": "ctx",
+      "text": "const { listOrders, getOrder } = require('./orders.repo');"
+     },
+     {
+      "n": 5,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 6,
+      "type": "ctx",
+      "text": "const router = express.Router();"
+     },
+     {
+      "n": 7,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 8,
+      "type": "ctx",
+      "text": "router.get('/admin/orders', requireAdmin, async (req, res) => {"
+     },
+     {
+      "n": 8,
+      "type": "del",
+      "text": "  res.json(await listOrders());"
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "  const { sort, dir, status } = req.query;"
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": "  res.json(await listOrders({ sort, dir, status }));"
+     },
+     {
+      "n": 11,
+      "type": "ctx",
+      "text": "});"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/admin/orders.repo.js",
+    "from": 11,
+    "to": 11,
+    "severity": "critical",
+    "category": "security",
+    "title": "SQL injection through sort/dir",
+    "why": "Query-string values are concatenated into ORDER BY. Placeholders cannot be used for identifiers, so this is raw injection.",
+    "consequence": "`?sort=(select pg_sleep(30))` or subqueries can exfiltrate data or stall the DB; admin accounts are a phishing target.",
+    "fix": "Whitelist: map allowed sort keys to column names and dir to 'ASC'|'DESC'; reject anything else."
+   },
+   {
+    "id": "i2",
+    "file": "src/admin/orders.repo.js",
+    "from": 12,
+    "to": 12,
+    "severity": "major",
+    "category": "performance",
+    "title": "LIMIT removed: unbounded query on 40M rows",
+    "why": "The old LIMIT 50 was dropped and no pagination was added.",
+    "consequence": "Loading the page pulls millions of rows into Node memory, OOMs the API pod and saturates the DB.",
+    "fix": "Keep LIMIT with keyset or offset pagination (limit capped, e.g. 100)."
+   },
+   {
+    "id": "i3",
+    "file": "src/admin/orders.routes.js",
+    "from": 10,
+    "to": 10,
+    "severity": "minor",
+    "category": "database",
+    "title": "Arbitrary sortable columns are unindexed",
+    "why": "Even after whitelisting, exposing sort on non-indexed columns combined with the status filter forces a full sort.",
+    "consequence": "Slow admin page and DB load spikes.",
+    "fix": "Limit sortable columns to indexed ones, or add a (status, created_at) index."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/admin/orders.repo.js",
+    "from": 2,
+    "to": 6,
+    "note": "Concatenating a module constant table name is safe: it is not user-controlled."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-04",
+  "title": "feat(notifications): batch order-shipped emails with retries",
+  "level": "medium",
+  "author": "ai-agent",
+  "description": "Generated by coding agent.\n\nImplements batched sending of order-shipped emails using the SendGrid batch API with automatic retries for resilience. Templates are rendered inline for performance. All edge cases handled.",
+  "context": "Existing helper `renderTemplate(name, vars)` in `src/notifications/templates.ts` handles escaping, i18n and unsubscribe footers. `@sendgrid/mail` exposes `send(msg | msg[])`.",
+  "files": [
+   {
+    "path": "src/notifications/shipped.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 1,
+      "type": "ctx",
+      "text": "import sgMail from '@sendgrid/mail';"
+     },
+     {
+      "n": 2,
+      "type": "ctx",
+      "text": "import { logger } from '../logger';"
+     },
+     {
+      "n": 3,
+      "type": "add",
+      "text": "import { Shipment } from '../orders/types';"
+     },
+     {
+      "n": 4,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 5,
+      "type": "add",
+      "text": "const MAX_RETRIES = 5;"
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 7,
+      "type": "add",
+      "text": "export async function sendShippedEmails(shipments: Shipment[]) {"
+     },
+     {
+      "n": 8,
+      "type": "add",
+      "text": "  const messages = shipments.map((s) => ({"
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "    to: s.customerEmail,"
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": "    from: 'orders@shop.example',"
+     },
+     {
+      "n": 11,
+      "type": "add",
+      "text": "    subject: 'Your order has shipped!',"
+     },
+     {
+      "n": 12,
+      "type": "add",
+      "text": "    html: '<p>Hi ' + s.customerName + ', your order ' + s.orderId + ' is on its way.</p>',"
+     },
+     {
+      "n": 13,
+      "type": "add",
+      "text": "  }));"
+     },
+     {
+      "n": 14,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 15,
+      "type": "add",
+      "text": "  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {"
+     },
+     {
+      "n": 16,
+      "type": "add",
+      "text": "    try {"
+     },
+     {
+      "n": 17,
+      "type": "add",
+      "text": "      await sgMail.sendBatchAsync(messages, { atomic: true });"
+     },
+     {
+      "n": 18,
+      "type": "add",
+      "text": "      return;"
+     },
+     {
+      "n": 19,
+      "type": "add",
+      "text": "    } catch (err) {"
+     },
+     {
+      "n": 20,
+      "type": "add",
+      "text": "      logger.warn('shipped email batch failed, retrying', { attempt });"
+     },
+     {
+      "n": 21,
+      "type": "add",
+      "text": "    }"
+     },
+     {
+      "n": 22,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 23,
+      "type": "add",
+      "text": "}"
+     },
+     {
+      "n": 24,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 25,
+      "type": "ctx",
+      "text": "export async function sendDeliveredEmail(shipment: Shipment) {"
+     },
+     {
+      "n": 26,
+      "type": "ctx",
+      "text": "  const html = await renderTemplate('order-delivered', {"
+     },
+     {
+      "n": 27,
+      "type": "ctx",
+      "text": "    name: shipment.customerName,"
+     },
+     {
+      "n": 28,
+      "type": "ctx",
+      "text": "    orderId: shipment.orderId,"
+     },
+     {
+      "n": 29,
+      "type": "ctx",
+      "text": "  });"
+     },
+     {
+      "n": 30,
+      "type": "ctx",
+      "text": "  await sgMail.send({ to: shipment.customerEmail, from: 'orders@shop.example', subject: 'Delivered', html });"
+     },
+     {
+      "n": 31,
+      "type": "ctx",
+      "text": "}"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/notifications/shipped.ts",
+    "from": 17,
+    "to": 17,
+    "severity": "critical",
+    "category": "ai-assumption",
+    "title": "Hallucinated API: sgMail.sendBatchAsync does not exist",
+    "why": "@sendgrid/mail has `send()` (accepts an array) and `sendMultiple()`. There is no `sendBatchAsync` or `atomic` option.",
+    "consequence": "TypeError on every call, caught by the retry loop, so no shipped emails are ever sent and the failure is only a warn log.",
+    "fix": "Use `sgMail.send(messages)` and verify against the SDK typings; add a test that exercises the real client type."
+   },
+   {
+    "id": "i2",
+    "file": "src/notifications/shipped.ts",
+    "from": 15,
+    "to": 22,
+    "severity": "major",
+    "category": "error-handling",
+    "title": "Retrying whole batch re-sends delivered emails; final failure swallowed",
+    "why": "A batch send is not idempotent: a partial failure or timeout after acceptance retries everything, with no backoff. After 5 failures the function returns normally with no error.",
+    "consequence": "Customers get up to 5 duplicate emails; total outages are invisible to callers and alerts.",
+    "fix": "Retry only on retryable errors with backoff, chunk and track per-message results, and rethrow after the last attempt."
+   },
+   {
+    "id": "i3",
+    "file": "src/notifications/shipped.ts",
+    "from": 12,
+    "to": 13,
+    "severity": "major",
+    "category": "security",
+    "title": "Ignores renderTemplate helper; unescaped HTML injection",
+    "why": "Inline HTML concatenates customerName without escaping and skips the i18n + unsubscribe footer the helper adds.",
+    "consequence": "A customer name containing HTML/links is injected into emails (phishing vector); missing unsubscribe footer is a compliance problem.",
+    "fix": "Use renderTemplate('order-shipped', { name, orderId })."
+   },
+   {
+    "id": "i4",
+    "file": "src/notifications/shipped.ts",
+    "from": 7,
+    "to": 7,
+    "severity": "minor",
+    "category": "edge-case",
+    "title": "Empty shipments array still calls provider",
+    "why": "No early return for an empty list (despite \"all edge cases handled\").",
+    "consequence": "Provider rejects the empty request and it is retried 5 times.",
+    "fix": "Return early when shipments.length === 0."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/notifications/shipped.ts",
+    "from": 5,
+    "to": 5,
+    "note": "A module-level retry constant is fine; the problem is what is retried, not the constant."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-05",
+  "title": "Add tenant_id to invoices for multi-tenant billing",
+  "level": "medium",
+  "author": "human",
+  "description": "First step of multi-tenancy. Adds `tenant_id` to `invoices` and starts filtering invoice queries by tenant.\n\nMigration is safe to run online.",
+  "context": "Postgres 15. `invoices` has ~120M rows and takes constant writes. Deploys run migrations before the new app version rolls out.",
+  "files": [
+   {
+    "path": "migrations/20261201_add_tenant_to_invoices.sql",
+    "language": "sql",
+    "lines": [
+     {
+      "n": 1,
+      "type": "add",
+      "text": "-- Add tenant ownership to invoices"
+     },
+     {
+      "n": 2,
+      "type": "add",
+      "text": "ALTER TABLE invoices ADD COLUMN IF NOT EXISTS tenant_id uuid NOT NULL;"
+     },
+     {
+      "n": 3,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 4,
+      "type": "add",
+      "text": "ALTER TABLE invoices"
+     },
+     {
+      "n": 5,
+      "type": "add",
+      "text": "  ADD CONSTRAINT invoices_tenant_fk FOREIGN KEY (tenant_id) REFERENCES tenants(id);"
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 7,
+      "type": "add",
+      "text": "CREATE TABLE IF NOT EXISTS tenant_settings ("
+     },
+     {
+      "n": 8,
+      "type": "add",
+      "text": "  tenant_id uuid PRIMARY KEY REFERENCES tenants(id),"
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "  currency char(3) NOT NULL DEFAULT 'USD'"
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": ");"
+     },
+     {
+      "n": 11,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 12,
+      "type": "ctx",
+      "text": "INSERT INTO tenant_settings (tenant_id)"
+     },
+     {
+      "n": 13,
+      "type": "ctx",
+      "text": "SELECT id FROM tenants"
+     },
+     {
+      "n": 14,
+      "type": "ctx",
+      "text": "ON CONFLICT DO NOTHING;"
+     }
+    ]
+   },
+   {
+    "path": "src/billing/invoices.repo.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 15,
+      "type": "ctx",
+      "text": "import { db } from '../db';"
+     },
+     {
+      "n": 16,
+      "type": "ctx",
+      "text": "import { Invoice } from './types';"
+     },
+     {
+      "n": 17,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 18,
+      "type": "ctx",
+      "text": "const PAGE_SIZE = 100;"
+     },
+     {
+      "n": 19,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 20,
+      "type": "ctx",
+      "text": "export async function listInvoices(tenantId: string, customerId: string) {"
+     },
+     {
+      "n": 21,
+      "type": "ctx",
+      "text": "  return db.query("
+     },
+     {
+      "n": 21,
+      "type": "del",
+      "text": "    'SELECT * FROM invoices WHERE customer_id = $1 ORDER BY issued_at DESC LIMIT 100',"
+     },
+     {
+      "n": 21,
+      "type": "del",
+      "text": "    [customerId],"
+     },
+     {
+      "n": 22,
+      "type": "add",
+      "text": "    'SELECT * FROM invoices WHERE tenant_id = $1 AND customer_id = $2 ORDER BY issued_at DESC LIMIT 100',"
+     },
+     {
+      "n": 23,
+      "type": "add",
+      "text": "    [tenantId, customerId],"
+     },
+     {
+      "n": 24,
+      "type": "ctx",
+      "text": "  );"
+     },
+     {
+      "n": 25,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 26,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 27,
+      "type": "ctx",
+      "text": "export async function getInvoice(id: string): Promise<Invoice | null> {"
+     },
+     {
+      "n": 28,
+      "type": "ctx",
+      "text": "  return db.oneOrNone('SELECT * FROM invoices WHERE id = $1', [id]);"
+     },
+     {
+      "n": 29,
+      "type": "ctx",
+      "text": "}"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "migrations/20261201_add_tenant_to_invoices.sql",
+    "from": 2,
+    "to": 2,
+    "severity": "critical",
+    "category": "database",
+    "title": "NOT NULL column without default/backfill on populated table",
+    "why": "Adding a NOT NULL column with no default fails immediately on a non-empty table (existing rows would be null).",
+    "consequence": "Migration fails in production and blocks the deploy; if someone \"fixes\" it with a volatile default it rewrites 120M rows under an exclusive lock.",
+    "fix": "Add nullable column, backfill in batches, then ADD CONSTRAINT CHECK (tenant_id IS NOT NULL) NOT VALID, VALIDATE it, then SET NOT NULL."
+   },
+   {
+    "id": "i2",
+    "file": "migrations/20261201_add_tenant_to_invoices.sql",
+    "from": 5,
+    "to": 5,
+    "severity": "major",
+    "category": "database",
+    "title": "FK added with full validation under lock",
+    "why": "ADD CONSTRAINT FOREIGN KEY validates all rows while holding a lock that blocks writes on invoices.",
+    "consequence": "Invoice writes stall for the duration of a 120M-row scan.",
+    "fix": "Add with NOT VALID, then VALIDATE CONSTRAINT in a separate step."
+   },
+   {
+    "id": "i3",
+    "file": "src/billing/invoices.repo.ts",
+    "from": 22,
+    "to": 22,
+    "severity": "major",
+    "category": "database",
+    "title": "New filter has no supporting index",
+    "why": "No index on (tenant_id, customer_id, issued_at). The existing customer_id index helps but does not cover the new filter + ordering.",
+    "consequence": "Invoice listing degrades as tenants grow; large tenants can trigger heavy scans.",
+    "fix": "CREATE INDEX CONCURRENTLY on invoices (tenant_id, customer_id, issued_at DESC) in its own migration."
+   }
+  ],
+  "fine": [
+   {
+    "file": "migrations/20261201_add_tenant_to_invoices.sql",
+    "from": 7,
+    "to": 7,
+    "note": "Creating a new empty table in the same migration is harmless; IF NOT EXISTS is the team convention."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-06",
+  "title": "Reserve inventory at checkout",
+  "level": "hard",
+  "author": "human",
+  "description": "Stops overselling: checkout now checks stock and decrements it before creating the order.\n\nLoad tested with 50 rps against staging, no errors.",
+  "context": "Postgres via knex. Flash sales routinely see hundreds of concurrent checkouts for the same SKU.",
+  "files": [
+   {
+    "path": "src/checkout/reserve.js",
+    "language": "js",
+    "lines": [
+     {
+      "n": 6,
+      "type": "ctx",
+      "text": "const { knex } = require('../db');"
+     },
+     {
+      "n": 7,
+      "type": "ctx",
+      "text": "const { OutOfStockError } = require('./errors');"
+     },
+     {
+      "n": 8,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 9,
+      "type": "ctx",
+      "text": "/**"
+     },
+     {
+      "n": 10,
+      "type": "ctx",
+      "text": " * Reserve stock for every item in the cart."
+     },
+     {
+      "n": 11,
+      "type": "ctx",
+      "text": " * Called by checkout before the order row is created."
+     },
+     {
+      "n": 12,
+      "type": "ctx",
+      "text": " * Throws OutOfStockError if any SKU lacks stock."
+     },
+     {
+      "n": 13,
+      "type": "ctx",
+      "text": " */"
+     },
+     {
+      "n": 14,
+      "type": "add",
+      "text": "async function reserveItems(items, orderId) {"
+     },
+     {
+      "n": 15,
+      "type": "add",
+      "text": "  for (const item of items) {"
+     },
+     {
+      "n": 16,
+      "type": "add",
+      "text": "    const row = await knex('inventory').where({ sku: item.sku }).first();"
+     },
+     {
+      "n": 17,
+      "type": "add",
+      "text": "    if (!row || row.available < item.qty) {"
+     },
+     {
+      "n": 18,
+      "type": "add",
+      "text": "      throw new OutOfStockError(item.sku);"
+     },
+     {
+      "n": 19,
+      "type": "add",
+      "text": "    }"
+     },
+     {
+      "n": 20,
+      "type": "add",
+      "text": "    await knex('inventory')"
+     },
+     {
+      "n": 21,
+      "type": "add",
+      "text": "      .where({ sku: item.sku })"
+     },
+     {
+      "n": 22,
+      "type": "add",
+      "text": "      .update({ available: row.available - item.qty });"
+     },
+     {
+      "n": 23,
+      "type": "add",
+      "text": "    await knex('reservations').insert({ order_id: orderId, sku: item.sku, qty: item.qty });"
+     },
+     {
+      "n": 24,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 25,
+      "type": "add",
+      "text": "}"
+     },
+     {
+      "n": 26,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 27,
+      "type": "add",
+      "text": "function sortBySku(items) {"
+     },
+     {
+      "n": 28,
+      "type": "add",
+      "text": "  return [...items].sort((a, b) => a.sku.localeCompare(b.sku));"
+     },
+     {
+      "n": 29,
+      "type": "add",
+      "text": "}"
+     },
+     {
+      "n": 30,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 31,
+      "type": "add",
+      "text": "module.exports = { reserveItems };"
+     },
+     {
+      "n": 32,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 33,
+      "type": "ctx",
+      "text": "// TODO: release reservations when payment fails (see CHK-212)"
+     },
+     {
+      "n": 34,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 35,
+      "type": "ctx",
+      "text": "async function releaseReservations(orderId) {"
+     },
+     {
+      "n": 36,
+      "type": "ctx",
+      "text": "  await knex('reservations').where({ order_id: orderId }).del();"
+     },
+     {
+      "n": 37,
+      "type": "ctx",
+      "text": "}"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/checkout/reserve.js",
+    "from": 16,
+    "to": 22,
+    "severity": "critical",
+    "category": "race",
+    "title": "Read-modify-write race on stock (lost update)",
+    "why": "Two requests read available=1, both pass the check and both write 0. The write uses the stale value read earlier.",
+    "consequence": "Overselling during exactly the flash-sale load this PR is meant to fix.",
+    "fix": "Atomic conditional update: UPDATE inventory SET available = available - ? WHERE sku = ? AND available >= ?, and check the affected row count; or SELECT ... FOR UPDATE inside a transaction."
+   },
+   {
+    "id": "i2",
+    "file": "src/checkout/reserve.js",
+    "from": 18,
+    "to": 18,
+    "severity": "major",
+    "category": "error-handling",
+    "title": "No transaction: earlier items stay decremented when a later item fails",
+    "why": "Each item is committed independently; throwing on item 3 leaves items 1-2 reserved for an order that will never exist.",
+    "consequence": "Phantom stock leaks; products appear sold out.",
+    "fix": "Wrap the loop in knex.transaction and use trx for every query."
+   },
+   {
+    "id": "i3",
+    "file": "src/checkout/reserve.js",
+    "from": 16,
+    "to": 22,
+    "severity": "minor",
+    "category": "tests",
+    "title": "Load test cannot reveal the race",
+    "why": "50 rps spread over many SKUs rarely contends on one row; \"no errors\" is expected even with the bug.",
+    "consequence": "False confidence.",
+    "fix": "Add a concurrency test that fires N parallel reservations for a SKU with stock 1 and asserts exactly one succeeds."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/checkout/reserve.js",
+    "from": 27,
+    "to": 29,
+    "note": "Unused helper is odd, but sorting by SKU is actually the right idea for consistent lock ordering once FOR UPDATE is used (avoids deadlocks); suggest wiring it in rather than deleting."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-07",
+  "title": "Clean up subscription API response shape",
+  "level": "easy",
+  "author": "human",
+  "description": "Consistency cleanup: snake_case all fields, return 201 from create, and remove the legacy `paused` status which nobody uses anymore.",
+  "context": "Public REST API consumed by the iOS/Android apps (users update slowly) and by third-party integrators.",
+  "files": [
+   {
+    "path": "src/subscriptions/serializer.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 1,
+      "type": "ctx",
+      "text": "import { Subscription } from './model';"
+     },
+     {
+      "n": 2,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 2,
+      "type": "del",
+      "text": "export type SubscriptionStatus = 'active' | 'paused' | 'cancelled' | 'past_due';"
+     },
+     {
+      "n": 3,
+      "type": "add",
+      "text": "export type SubscriptionStatus = 'active' | 'cancelled' | 'past_due';"
+     },
+     {
+      "n": 4,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 5,
+      "type": "ctx",
+      "text": "export function serialize(sub: Subscription) {"
+     },
+     {
+      "n": 6,
+      "type": "ctx",
+      "text": "  return {"
+     },
+     {
+      "n": 7,
+      "type": "ctx",
+      "text": "    id: sub.id,"
+     },
+     {
+      "n": 7,
+      "type": "del",
+      "text": "    userId: sub.userId,"
+     },
+     {
+      "n": 7,
+      "type": "del",
+      "text": "    planId: sub.planId,"
+     },
+     {
+      "n": 8,
+      "type": "add",
+      "text": "    user_id: sub.userId,"
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "    plan_id: sub.planId,"
+     },
+     {
+      "n": 10,
+      "type": "ctx",
+      "text": "    status: sub.status,"
+     },
+     {
+      "n": 11,
+      "type": "ctx",
+      "text": "    renews_at: sub.renewsAt.toISOString(),"
+     },
+     {
+      "n": 12,
+      "type": "ctx",
+      "text": "  };"
+     },
+     {
+      "n": 13,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 14,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 15,
+      "type": "ctx",
+      "text": "export function serializeList(subs: Subscription[]) {"
+     },
+     {
+      "n": 16,
+      "type": "ctx",
+      "text": "  return { data: subs.map(serialize), count: subs.length };"
+     },
+     {
+      "n": 17,
+      "type": "ctx",
+      "text": "}"
+     }
+    ]
+   },
+   {
+    "path": "src/subscriptions/routes.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 16,
+      "type": "ctx",
+      "text": "router.get('/subscriptions/:id', auth, async (req, res) => {"
+     },
+     {
+      "n": 17,
+      "type": "ctx",
+      "text": "  const sub = await getSubscription(req.user.id, req.params.id);"
+     },
+     {
+      "n": 18,
+      "type": "ctx",
+      "text": "  if (!sub) return res.status(404).json({ error: 'not_found' });"
+     },
+     {
+      "n": 19,
+      "type": "ctx",
+      "text": "  res.json(serialize(sub));"
+     },
+     {
+      "n": 20,
+      "type": "ctx",
+      "text": "});"
+     },
+     {
+      "n": 21,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 22,
+      "type": "ctx",
+      "text": "router.post('/subscriptions', auth, async (req, res) => {"
+     },
+     {
+      "n": 23,
+      "type": "ctx",
+      "text": "  const sub = await createSubscription(req.user.id, req.body.planId);"
+     },
+     {
+      "n": 23,
+      "type": "del",
+      "text": "  res.status(200).json(serialize(sub));"
+     },
+     {
+      "n": 24,
+      "type": "add",
+      "text": "  res.status(201).json(serialize(sub));"
+     },
+     {
+      "n": 25,
+      "type": "ctx",
+      "text": "});"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/subscriptions/serializer.ts",
+    "from": 8,
+    "to": 9,
+    "severity": "critical",
+    "category": "api-compat",
+    "title": "Renamed response fields break existing clients",
+    "why": "userId/planId removed in place without versioning or a deprecation window.",
+    "consequence": "Installed mobile app versions read undefined user/plan and crash or show empty screens; integrators break silently.",
+    "fix": "Return both names during a deprecation window, or introduce under a new API version."
+   },
+   {
+    "id": "i2",
+    "file": "src/subscriptions/serializer.ts",
+    "from": 3,
+    "to": 3,
+    "severity": "major",
+    "category": "api-compat",
+    "title": "Removed enum value still present in data",
+    "why": "\"Nobody uses it\" is about new writes; existing rows may still be paused. The type now lies about the data.",
+    "consequence": "Paused rows serialize a value clients consider impossible; exhaustive switches in typed clients throw.",
+    "fix": "Check prod data, migrate paused rows first, and keep the value until clients no longer expect it."
+   },
+   {
+    "id": "i3",
+    "file": "src/subscriptions/routes.ts",
+    "from": 24,
+    "to": 24,
+    "severity": "minor",
+    "category": "api-compat",
+    "title": "Status code change can break strict clients",
+    "why": "201 is more correct, but clients checking `status === 200` treat it as failure.",
+    "consequence": "Some integrations report subscription creation failed and retry, creating duplicates.",
+    "fix": "Ship with a versioned API change and announce it; or keep 200 on v1."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/subscriptions/serializer.ts",
+    "from": 11,
+    "to": 11,
+    "note": "renews_at was already snake_case; unchanged context, no issue."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-08",
+  "title": "Add unit tests for discount calculation",
+  "level": "medium",
+  "author": "human",
+  "description": "Raises coverage of `pricing/discounts.ts` to 100%. Closes the coverage gap flagged by CI.",
+  "files": [
+   {
+    "path": "src/pricing/discounts.test.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 1,
+      "type": "add",
+      "text": "import * as discounts from './discounts';"
+     },
+     {
+      "n": 2,
+      "type": "add",
+      "text": "import { applyDiscount } from './discounts';"
+     },
+     {
+      "n": 3,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 4,
+      "type": "add",
+      "text": "describe('applyDiscount', () => {"
+     },
+     {
+      "n": 5,
+      "type": "add",
+      "text": "  beforeEach(() => jest.restoreAllMocks());"
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 7,
+      "type": "add",
+      "text": "  it('applies percentage discount', () => {"
+     },
+     {
+      "n": 8,
+      "type": "add",
+      "text": "    jest.spyOn(discounts, 'applyDiscount').mockReturnValue(900);"
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "    expect(discounts.applyDiscount(1000, { type: 'percent', value: 10 })).toBe(900);"
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": "  });"
+     },
+     {
+      "n": 11,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 12,
+      "type": "add",
+      "text": "  it('applies fixed discount', () => {"
+     },
+     {
+      "n": 13,
+      "type": "add",
+      "text": "    const result = applyDiscount(1000, { type: 'fixed', value: 250 });"
+     },
+     {
+      "n": 14,
+      "type": "add",
+      "text": "    expect(result).toBeDefined();"
+     },
+     {
+      "n": 15,
+      "type": "add",
+      "text": "  });"
+     },
+     {
+      "n": 16,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 17,
+      "type": "add",
+      "text": "  it('handles expired codes', async () => {"
+     },
+     {
+      "n": 18,
+      "type": "add",
+      "text": "    applyDiscount(1000, { type: 'percent', value: 10, expiresAt: '2020-01-01' });"
+     },
+     {
+      "n": 19,
+      "type": "add",
+      "text": "  });"
+     },
+     {
+      "n": 20,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 21,
+      "type": "add",
+      "text": "  it('never goes below zero', () => {"
+     },
+     {
+      "n": 22,
+      "type": "add",
+      "text": "    expect(applyDiscount(100, { type: 'fixed', value: 500 })).toBeGreaterThanOrEqual(0);"
+     },
+     {
+      "n": 23,
+      "type": "add",
+      "text": "  });"
+     },
+     {
+      "n": 24,
+      "type": "add",
+      "text": "});"
+     },
+     {
+      "n": 25,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 26,
+      "type": "ctx",
+      "text": "describe('isDiscountValid', () => {"
+     },
+     {
+      "n": 27,
+      "type": "ctx",
+      "text": "  it('rejects unknown types', () => {"
+     },
+     {
+      "n": 28,
+      "type": "ctx",
+      "text": "    expect(discounts.isDiscountValid({ type: 'bogo', value: 1 } as any)).toBe(false);"
+     },
+     {
+      "n": 29,
+      "type": "ctx",
+      "text": "  });"
+     },
+     {
+      "n": 30,
+      "type": "ctx",
+      "text": "});"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/pricing/discounts.test.ts",
+    "from": 8,
+    "to": 9,
+    "severity": "major",
+    "category": "tests",
+    "title": "Mocks the function under test",
+    "why": "applyDiscount is spied and stubbed to return 900, then the stub is asserted. The real code never runs.",
+    "consequence": "Test passes even if percentage discounts are completely broken; coverage number is misleading.",
+    "fix": "Do not mock the unit under test; call the real function."
+   },
+   {
+    "id": "i2",
+    "file": "src/pricing/discounts.test.ts",
+    "from": 13,
+    "to": 14,
+    "severity": "major",
+    "category": "tests",
+    "title": "Assertion too weak (toBeDefined)",
+    "why": "Any number, NaN included, satisfies toBeDefined.",
+    "consequence": "Regression in fixed discounts would not be caught.",
+    "fix": "expect(result).toBe(750)."
+   },
+   {
+    "id": "i3",
+    "file": "src/pricing/discounts.test.ts",
+    "from": 18,
+    "to": 19,
+    "severity": "major",
+    "category": "tests",
+    "title": "Test with no assertion",
+    "why": "Calls the function and asserts nothing; also marked async with nothing awaited.",
+    "consequence": "Expired-code behaviour is untested despite counting as covered.",
+    "fix": "Assert the expected outcome (returns original price, or throws ExpiredDiscountError) and drop async."
+   },
+   {
+    "id": "i4",
+    "file": "src/pricing/discounts.test.ts",
+    "from": 22,
+    "to": 22,
+    "severity": "minor",
+    "category": "tests",
+    "title": "Range assertion hides exact expectation",
+    "why": ">= 0 passes for 0 but also for 100 (discount ignored).",
+    "consequence": "Weakly specified clamp behaviour.",
+    "fix": "expect(...).toBe(0)."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/pricing/discounts.test.ts",
+    "from": 4,
+    "to": 5,
+    "note": "restoreAllMocks in beforeEach is good hygiene, not an issue in itself."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-09",
+  "title": "Tune search-api deployment for holiday traffic",
+  "level": "medium",
+  "author": "human",
+  "description": "Scale search-api ahead of Black Friday: more replicas, faster rollouts, tighter memory, and wires the Algolia key.",
+  "context": "Kubernetes. App listens on 8080, health endpoint `/healthz`. Secrets are normally referenced from the `search-secrets` Secret.",
+  "files": [
+   {
+    "path": "deploy/search-api/deployment.yaml",
+    "language": "yaml",
+    "lines": [
+     {
+      "n": 6,
+      "type": "ctx",
+      "text": "spec:"
+     },
+     {
+      "n": 6,
+      "type": "del",
+      "text": "  replicas: 4"
+     },
+     {
+      "n": 7,
+      "type": "add",
+      "text": "  replicas: 12"
+     },
+     {
+      "n": 8,
+      "type": "ctx",
+      "text": "  strategy:"
+     },
+     {
+      "n": 9,
+      "type": "ctx",
+      "text": "    rollingUpdate:"
+     },
+     {
+      "n": 9,
+      "type": "del",
+      "text": "      maxUnavailable: 1"
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": "      maxUnavailable: 100%"
+     },
+     {
+      "n": 11,
+      "type": "ctx",
+      "text": "      maxSurge: 25%"
+     },
+     {
+      "n": 12,
+      "type": "ctx",
+      "text": "  template:"
+     },
+     {
+      "n": 13,
+      "type": "ctx",
+      "text": "    spec:"
+     },
+     {
+      "n": 14,
+      "type": "ctx",
+      "text": "      containers:"
+     },
+     {
+      "n": 15,
+      "type": "ctx",
+      "text": "        - name: search-api"
+     },
+     {
+      "n": 16,
+      "type": "ctx",
+      "text": "          image: registry.internal/search-api:2.14.0"
+     },
+     {
+      "n": 17,
+      "type": "ctx",
+      "text": "          env:"
+     },
+     {
+      "n": 18,
+      "type": "ctx",
+      "text": "            - name: NODE_ENV"
+     },
+     {
+      "n": 19,
+      "type": "ctx",
+      "text": "              value: production"
+     },
+     {
+      "n": 20,
+      "type": "add",
+      "text": "            - name: ALGOLIA_ADMIN_KEY"
+     },
+     {
+      "n": 21,
+      "type": "add",
+      "text": "              value: \"c9f2a1e07b4d4b6aa1f3e2d9b8c7a610\""
+     },
+     {
+      "n": 22,
+      "type": "ctx",
+      "text": "          resources:"
+     },
+     {
+      "n": 23,
+      "type": "ctx",
+      "text": "            requests:"
+     },
+     {
+      "n": 23,
+      "type": "del",
+      "text": "              memory: 512Mi"
+     },
+     {
+      "n": 24,
+      "type": "add",
+      "text": "              memory: 1Gi"
+     },
+     {
+      "n": 25,
+      "type": "ctx",
+      "text": "            limits:"
+     },
+     {
+      "n": 25,
+      "type": "del",
+      "text": "              memory: 1Gi"
+     },
+     {
+      "n": 26,
+      "type": "add",
+      "text": "              memory: 768Mi"
+     },
+     {
+      "n": 27,
+      "type": "ctx",
+      "text": "          readinessProbe:"
+     },
+     {
+      "n": 28,
+      "type": "ctx",
+      "text": "            httpGet:"
+     },
+     {
+      "n": 29,
+      "type": "ctx",
+      "text": "              path: /healthz"
+     },
+     {
+      "n": 29,
+      "type": "del",
+      "text": "              port: 8080"
+     },
+     {
+      "n": 30,
+      "type": "add",
+      "text": "              port: 3000"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "deploy/search-api/deployment.yaml",
+    "from": 21,
+    "to": 21,
+    "severity": "critical",
+    "category": "security",
+    "title": "Admin API key committed in plaintext",
+    "why": "Secret is now in git history and in the pod spec readable by anyone with view access to the namespace.",
+    "consequence": "Anyone with repo access can delete or rewrite the search index. Key must be rotated.",
+    "fix": "Rotate the key; use valueFrom.secretKeyRef from search-secrets."
+   },
+   {
+    "id": "i2",
+    "file": "deploy/search-api/deployment.yaml",
+    "from": 10,
+    "to": 10,
+    "severity": "critical",
+    "category": "logic",
+    "title": "maxUnavailable 100% allows full outage on rollout",
+    "why": "All old pods may be terminated before new ones are ready.",
+    "consequence": "Every deploy (or a bad image) takes search fully down during peak traffic.",
+    "fix": "Keep maxUnavailable at 0 or a small percentage and use maxSurge for speed."
+   },
+   {
+    "id": "i3",
+    "file": "deploy/search-api/deployment.yaml",
+    "from": 26,
+    "to": 26,
+    "severity": "major",
+    "category": "logic",
+    "title": "Memory limit lower than request",
+    "why": "limits (768Mi) < requests (1Gi) is rejected by the API server.",
+    "consequence": "The apply fails and blocks the holiday scale-up.",
+    "fix": "Set limit >= request, e.g. request 1Gi / limit 1Gi."
+   },
+   {
+    "id": "i4",
+    "file": "deploy/search-api/deployment.yaml",
+    "from": 30,
+    "to": 30,
+    "severity": "major",
+    "category": "logic",
+    "title": "Readiness probe points at wrong port",
+    "why": "App listens on 8080; nothing listens on 3000.",
+    "consequence": "Pods never become Ready; combined with 100% unavailable, search is down.",
+    "fix": "Revert to port 8080 (or a named port)."
+   }
+  ],
+  "fine": [
+   {
+    "file": "deploy/search-api/deployment.yaml",
+    "from": 7,
+    "to": 7,
+    "note": "Bumping replicas for a known traffic peak is reasonable (an HPA would be nicer, but that is a preference)."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-10",
+  "title": "Prorate charges on mid-cycle plan upgrades",
+  "level": "hard",
+  "author": "human",
+  "description": "When a customer upgrades mid-cycle we now charge the prorated difference instead of the full new price.\n\n`proratedCharge = (newPrice - oldPrice) * daysRemaining / daysInCycle`",
+  "context": "Java 17 billing service. Prices are BigDecimal in major units. Customers are global; `Subscription.getTimezone()` holds the billing timezone.",
+  "files": [
+   {
+    "path": "billing/src/main/java/com/acme/billing/Proration.java",
+    "language": "java",
+    "lines": [
+     {
+      "n": 7,
+      "type": "ctx",
+      "text": "package com.acme.billing;"
+     },
+     {
+      "n": 8,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 9,
+      "type": "ctx",
+      "text": "import java.math.BigDecimal;"
+     },
+     {
+      "n": 10,
+      "type": "ctx",
+      "text": "import java.math.RoundingMode;"
+     },
+     {
+      "n": 11,
+      "type": "ctx",
+      "text": "import java.time.LocalDate;"
+     },
+     {
+      "n": 12,
+      "type": "ctx",
+      "text": "import java.time.temporal.ChronoUnit;"
+     },
+     {
+      "n": 13,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 14,
+      "type": "ctx",
+      "text": "/**"
+     },
+     {
+      "n": 15,
+      "type": "ctx",
+      "text": " * Proration rules for plan changes."
+     },
+     {
+      "n": 16,
+      "type": "ctx",
+      "text": " * See BILL-88 for the finance-approved formula."
+     },
+     {
+      "n": 17,
+      "type": "ctx",
+      "text": " */"
+     },
+     {
+      "n": 18,
+      "type": "ctx",
+      "text": "public final class Proration {"
+     },
+     {
+      "n": 19,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 20,
+      "type": "add",
+      "text": "    private static final RoundingMode MODE = RoundingMode.HALF_EVEN;"
+     },
+     {
+      "n": 21,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 22,
+      "type": "add",
+      "text": "    public static BigDecimal upgradeCharge(Subscription sub, Plan oldPlan, Plan newPlan) {"
+     },
+     {
+      "n": 23,
+      "type": "add",
+      "text": "        LocalDate today = LocalDate.now();"
+     },
+     {
+      "n": 24,
+      "type": "add",
+      "text": "        long daysInCycle = ChronoUnit.DAYS.between(sub.getPeriodStart(), sub.getPeriodEnd());"
+     },
+     {
+      "n": 25,
+      "type": "add",
+      "text": "        long daysRemaining = ChronoUnit.DAYS.between(today, sub.getPeriodEnd());"
+     },
+     {
+      "n": 26,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 27,
+      "type": "add",
+      "text": "        long fraction = daysRemaining / daysInCycle;"
+     },
+     {
+      "n": 28,
+      "type": "add",
+      "text": "        BigDecimal diff = newPlan.getPrice().subtract(oldPlan.getPrice());"
+     },
+     {
+      "n": 29,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 30,
+      "type": "add",
+      "text": "        return diff.multiply(new BigDecimal(fraction))"
+     },
+     {
+      "n": 31,
+      "type": "add",
+      "text": "                   .multiply(new BigDecimal(0.01 * 100))"
+     },
+     {
+      "n": 32,
+      "type": "add",
+      "text": "                   .setScale(2, MODE);"
+     },
+     {
+      "n": 33,
+      "type": "add",
+      "text": "    }"
+     },
+     {
+      "n": 34,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 35,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 36,
+      "type": "ctx",
+      "text": "// end of file"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "billing/src/main/java/com/acme/billing/Proration.java",
+    "from": 27,
+    "to": 27,
+    "severity": "critical",
+    "category": "logic",
+    "title": "Integer division truncates fraction to 0",
+    "why": "daysRemaining < daysInCycle for any mid-cycle upgrade, so long/long is 0.",
+    "consequence": "Every mid-cycle upgrade is charged $0; silent revenue loss until noticed.",
+    "fix": "Use BigDecimal: BigDecimal.valueOf(daysRemaining).divide(BigDecimal.valueOf(daysInCycle), 10, MODE), multiply diff, then round once at the end."
+   },
+   {
+    "id": "i2",
+    "file": "billing/src/main/java/com/acme/billing/Proration.java",
+    "from": 23,
+    "to": 23,
+    "severity": "major",
+    "category": "edge-case",
+    "title": "Uses server default timezone",
+    "why": "LocalDate.now() uses the JVM zone, not the subscription billing timezone; also untestable without a Clock.",
+    "consequence": "Off-by-one-day charges for customers far from the server zone; flaky date-dependent tests.",
+    "fix": "LocalDate.now(clock.withZone(ZoneId.of(sub.getTimezone()))) with an injected Clock."
+   },
+   {
+    "id": "i3",
+    "file": "billing/src/main/java/com/acme/billing/Proration.java",
+    "from": 24,
+    "to": 28,
+    "severity": "major",
+    "category": "edge-case",
+    "title": "Downgrades produce negative charge; zero-length cycle divides by zero",
+    "why": "No guard for newPrice < oldPrice, or daysInCycle == 0 (same-day period).",
+    "consequence": "Negative charge sent to the payment processor; ArithmeticException on same-day trial periods.",
+    "fix": "Reject or route downgrades to credit logic; guard daysInCycle <= 0."
+   },
+   {
+    "id": "i4",
+    "file": "billing/src/main/java/com/acme/billing/Proration.java",
+    "from": 31,
+    "to": 31,
+    "severity": "nit",
+    "category": "style",
+    "title": "Pointless multiply by new BigDecimal(0.01 * 100)",
+    "why": "A double-constructed BigDecimal is noise and can carry binary float error.",
+    "consequence": "Confusing; float artifacts before rounding.",
+    "fix": "Remove it; never construct BigDecimal from a double (use valueOf or strings)."
+   }
+  ],
+  "fine": [
+   {
+    "file": "billing/src/main/java/com/acme/billing/Proration.java",
+    "from": 20,
+    "to": 20,
+    "note": "HALF_EVEN (banker's rounding) is a legitimate choice for billing; finance may prefer HALF_UP but that is policy, not a bug."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-11",
+  "title": "Avatar upload endpoint",
+  "level": "medium",
+  "author": "human",
+  "description": "Adds `POST /users/me/avatar` (multipart). Files saved under `UPLOAD_ROOT/avatars/` and served by nginx.",
+  "context": "Flask app. nginx serves UPLOAD_ROOT as static files from the main app domain.",
+  "files": [
+   {
+    "path": "app/users/avatar.py",
+    "language": "py",
+    "lines": [
+     {
+      "n": 1,
+      "type": "ctx",
+      "text": "import os"
+     },
+     {
+      "n": 2,
+      "type": "ctx",
+      "text": "from flask import request, jsonify, g"
+     },
+     {
+      "n": 3,
+      "type": "add",
+      "text": "from werkzeug.utils import secure_filename"
+     },
+     {
+      "n": 4,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 5,
+      "type": "ctx",
+      "text": "UPLOAD_ROOT = os.environ[\"UPLOAD_ROOT\"]"
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": "ALLOWED = {\"png\", \"jpg\", \"jpeg\", \"gif\", \"svg\"}"
+     },
+     {
+      "n": 7,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 8,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "@bp.post(\"/users/me/avatar\")"
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": "@login_required"
+     },
+     {
+      "n": 11,
+      "type": "add",
+      "text": "def upload_avatar():"
+     },
+     {
+      "n": 12,
+      "type": "add",
+      "text": "    f = request.files[\"file\"]"
+     },
+     {
+      "n": 13,
+      "type": "add",
+      "text": "    ext = f.filename.rsplit(\".\", 1)[-1].lower()"
+     },
+     {
+      "n": 14,
+      "type": "add",
+      "text": "    if ext not in ALLOWED:"
+     },
+     {
+      "n": 15,
+      "type": "add",
+      "text": "        return jsonify(error=\"bad type\"), 400"
+     },
+     {
+      "n": 16,
+      "type": "add",
+      "text": "    path = os.path.join(UPLOAD_ROOT, \"avatars\", f.filename)"
+     },
+     {
+      "n": 17,
+      "type": "add",
+      "text": "    f.save(path)"
+     },
+     {
+      "n": 18,
+      "type": "add",
+      "text": "    g.user.avatar_url = \"/static/avatars/\" + f.filename"
+     },
+     {
+      "n": 19,
+      "type": "add",
+      "text": "    db.session.commit()"
+     },
+     {
+      "n": 20,
+      "type": "add",
+      "text": "    return jsonify(url=g.user.avatar_url), 201"
+     },
+     {
+      "n": 21,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 22,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 23,
+      "type": "ctx",
+      "text": "@bp.delete(\"/users/me/avatar\")"
+     },
+     {
+      "n": 24,
+      "type": "ctx",
+      "text": "@login_required"
+     },
+     {
+      "n": 25,
+      "type": "ctx",
+      "text": "def delete_avatar():"
+     },
+     {
+      "n": 26,
+      "type": "ctx",
+      "text": "    g.user.avatar_url = None"
+     },
+     {
+      "n": 27,
+      "type": "ctx",
+      "text": "    db.session.commit()"
+     },
+     {
+      "n": 28,
+      "type": "ctx",
+      "text": "    return \"\", 204"
+     },
+     {
+      "n": 29,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 30,
+      "type": "ctx",
+      "text": "def avatar_path(user):"
+     },
+     {
+      "n": 31,
+      "type": "ctx",
+      "text": "    return user.avatar_url or \"/static/default-avatar.png\""
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "app/users/avatar.py",
+    "from": 16,
+    "to": 16,
+    "severity": "critical",
+    "category": "security",
+    "title": "Path traversal / overwrite via client filename",
+    "why": "secure_filename is imported but not used; \"../../app/static/js/app.png\" or another user's file name is joined directly.",
+    "consequence": "Attackers overwrite other users' avatars or files outside the avatars dir.",
+    "fix": "Generate the name server-side (uuid4 + validated ext); never use the client filename for the path."
+   },
+   {
+    "id": "i2",
+    "file": "app/users/avatar.py",
+    "from": 6,
+    "to": 6,
+    "severity": "major",
+    "category": "security",
+    "title": "SVG allowed and served from main origin (stored XSS)",
+    "why": "SVG can contain script; nginx serves it from the app domain.",
+    "consequence": "An SVG avatar yields XSS that can steal sessions of anyone who opens it.",
+    "fix": "Drop svg, verify content by decoding the image, serve uploads from a separate cookie-less domain."
+   },
+   {
+    "id": "i3",
+    "file": "app/users/avatar.py",
+    "from": 17,
+    "to": 17,
+    "severity": "major",
+    "category": "edge-case",
+    "title": "No size limit",
+    "why": "Neither MAX_CONTENT_LENGTH nor a per-endpoint check is set.",
+    "consequence": "Multi-GB uploads fill the disk and take down the host.",
+    "fix": "Set MAX_CONTENT_LENGTH (e.g. 5 MB) and check size before saving."
+   },
+   {
+    "id": "i4",
+    "file": "app/users/avatar.py",
+    "from": 12,
+    "to": 12,
+    "severity": "minor",
+    "category": "error-handling",
+    "title": "Missing file field returns HTML 400",
+    "why": "request.files[\"file\"] raises BadRequestKeyError rather than a JSON error.",
+    "consequence": "Clients get an HTML error page they cannot parse.",
+    "fix": "Use request.files.get(\"file\") and return a JSON 400."
+   }
+  ],
+  "fine": [
+   {
+    "file": "app/users/avatar.py",
+    "from": 3,
+    "to": 3,
+    "note": "Importing secure_filename is the right tool; the problem is that it is not used."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-12",
+  "title": "feat(flags): percentage rollouts",
+  "level": "medium",
+  "author": "ai-agent",
+  "description": "Generated by coding agent.\n\nAdds percentage-based rollouts to the feature flag evaluator. A flag with `rolloutPercent: 20` is enabled for 20% of users; `rolloutPercentByOrg` does the same per organization.",
+  "context": "`src/flags/bucket.ts` already exports `hashBucket(flagKey, id): number` (0-99, stable murmur3), used by A/B experiments.",
+  "files": [
+   {
+    "path": "src/flags/evaluate.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 2,
+      "type": "ctx",
+      "text": "import { Flag, EvalContext } from './types';"
+     },
+     {
+      "n": 3,
+      "type": "ctx",
+      "text": "import { hashBucket } from './bucket';"
+     },
+     {
+      "n": 4,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 5,
+      "type": "ctx",
+      "text": "/**"
+     },
+     {
+      "n": 6,
+      "type": "ctx",
+      "text": " * Evaluate a flag for a request context."
+     },
+     {
+      "n": 7,
+      "type": "ctx",
+      "text": " * Order: kill switch, allow list, rollout, default."
+     },
+     {
+      "n": 8,
+      "type": "ctx",
+      "text": " */"
+     },
+     {
+      "n": 9,
+      "type": "ctx",
+      "text": "export function isEnabled(flag: Flag, ctx: EvalContext): boolean {"
+     },
+     {
+      "n": 10,
+      "type": "ctx",
+      "text": "  if (flag.killSwitch) return false;"
+     },
+     {
+      "n": 11,
+      "type": "ctx",
+      "text": "  if (flag.allowList?.includes(ctx.userId)) return true;"
+     },
+     {
+      "n": 12,
+      "type": "add",
+      "text": "  if (flag.rolloutPercent !== undefined) {"
+     },
+     {
+      "n": 13,
+      "type": "add",
+      "text": "    return Math.random() * 100 < flag.rolloutPercent;"
+     },
+     {
+      "n": 14,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 15,
+      "type": "add",
+      "text": "  if (flag.rolloutPercentByOrg !== undefined) {"
+     },
+     {
+      "n": 16,
+      "type": "add",
+      "text": "    const bucket = ctx.orgId.length % 100;"
+     },
+     {
+      "n": 17,
+      "type": "add",
+      "text": "    return bucket <= flag.rolloutPercentByOrg;"
+     },
+     {
+      "n": 18,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 19,
+      "type": "ctx",
+      "text": "  return flag.defaultValue;"
+     },
+     {
+      "n": 20,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 21,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 22,
+      "type": "ctx",
+      "text": "export function evaluateAll(flags: Flag[], ctx: EvalContext): Record<string, boolean> {"
+     },
+     {
+      "n": 23,
+      "type": "ctx",
+      "text": "  const out: Record<string, boolean> = {};"
+     },
+     {
+      "n": 24,
+      "type": "ctx",
+      "text": "  for (const flag of flags) {"
+     },
+     {
+      "n": 25,
+      "type": "ctx",
+      "text": "    out[flag.key] = isEnabled(flag, ctx);"
+     },
+     {
+      "n": 26,
+      "type": "ctx",
+      "text": "  }"
+     },
+     {
+      "n": 27,
+      "type": "ctx",
+      "text": "  return out;"
+     },
+     {
+      "n": 28,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 29,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 30,
+      "type": "ctx",
+      "text": "export function isKilled(flag: Flag): boolean {"
+     },
+     {
+      "n": 31,
+      "type": "ctx",
+      "text": "  return Boolean(flag.killSwitch);"
+     },
+     {
+      "n": 32,
+      "type": "ctx",
+      "text": "}"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/flags/evaluate.ts",
+    "from": 13,
+    "to": 13,
+    "severity": "critical",
+    "category": "ai-assumption",
+    "title": "Random per evaluation: users flip between on and off",
+    "why": "Math.random is evaluated on every call, so the same user gets a different answer per request. Ignores the existing stable hashBucket helper.",
+    "consequence": "UI features flicker between page loads; server and client disagree; experiment metrics are meaningless.",
+    "fix": "return hashBucket(flag.key, ctx.userId) < flag.rolloutPercent."
+   },
+   {
+    "id": "i2",
+    "file": "src/flags/evaluate.ts",
+    "from": 16,
+    "to": 16,
+    "severity": "major",
+    "category": "logic",
+    "title": "Org bucket from string length is not a distribution",
+    "why": "orgId is a fixed-length UUID, so every org gets the same bucket (36). Crashes if orgId is undefined.",
+    "consequence": "Rollout is all-or-nothing around 36%; no gradual rollout possible; TypeError for users without an org.",
+    "fix": "Use hashBucket(flag.key, ctx.orgId) and handle missing orgId."
+   },
+   {
+    "id": "i3",
+    "file": "src/flags/evaluate.ts",
+    "from": 17,
+    "to": 17,
+    "severity": "minor",
+    "category": "edge-case",
+    "title": "Off-by-one: <= enables 1% at 0%",
+    "why": "Bucket 0 passes when rolloutPercentByOrg is 0; 100% would also be fine but 0% is not 0.",
+    "consequence": "A flag set to 0% is still on for some orgs.",
+    "fix": "Use < for 0-99 buckets."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/flags/evaluate.ts",
+    "from": 10,
+    "to": 10,
+    "note": "Kill switch evaluated before the allow list is intended: an emergency off must override everything."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-13",
+  "title": "Webhook endpoint \"Send test\" button",
+  "level": "hard",
+  "author": "human",
+  "description": "Customers can click \"Send test\" on a webhook URL. The server POSTs a sample payload and shows the response status + body so they can debug their endpoint.",
+  "context": "Runs inside the VPC alongside internal services; cloud metadata at 169.254.169.254.",
+  "files": [
+   {
+    "path": "src/webhooks/testDelivery.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 1,
+      "type": "ctx",
+      "text": "import { Request, Response } from 'express';"
+     },
+     {
+      "n": 2,
+      "type": "ctx",
+      "text": "import { samplePayload } from './samples';"
+     },
+     {
+      "n": 3,
+      "type": "ctx",
+      "text": "import { sign, SIGNING_SECRET } from './signing';"
+     },
+     {
+      "n": 4,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 5,
+      "type": "add",
+      "text": "export async function testDelivery(req: Request, res: Response) {"
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": "  const { url } = req.body;"
+     },
+     {
+      "n": 7,
+      "type": "add",
+      "text": "  const payload = samplePayload(req.body.event ?? 'order.created');"
+     },
+     {
+      "n": 8,
+      "type": "add",
+      "text": "  try {"
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "    const resp = await fetch(url, {"
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": "      method: 'POST',"
+     },
+     {
+      "n": 11,
+      "type": "add",
+      "text": "      headers: { 'content-type': 'application/json', 'x-signature': sign(payload, SIGNING_SECRET) },"
+     },
+     {
+      "n": 12,
+      "type": "add",
+      "text": "      body: JSON.stringify(payload),"
+     },
+     {
+      "n": 13,
+      "type": "add",
+      "text": "      redirect: 'follow',"
+     },
+     {
+      "n": 14,
+      "type": "add",
+      "text": "    });"
+     },
+     {
+      "n": 15,
+      "type": "add",
+      "text": "    const text = await resp.text();"
+     },
+     {
+      "n": 16,
+      "type": "add",
+      "text": "    return res.json({ status: resp.status, body: text });"
+     },
+     {
+      "n": 17,
+      "type": "add",
+      "text": "  } catch (e) {"
+     },
+     {
+      "n": 18,
+      "type": "add",
+      "text": "    return res.json({ status: 0, body: '' });"
+     },
+     {
+      "n": 19,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 20,
+      "type": "add",
+      "text": "}"
+     },
+     {
+      "n": 21,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 22,
+      "type": "add",
+      "text": "const DEFAULT_TIMEOUT_MS = 10_000;"
+     },
+     {
+      "n": 23,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 24,
+      "type": "ctx",
+      "text": "export function registerTestRoute(router) {"
+     },
+     {
+      "n": 25,
+      "type": "ctx",
+      "text": "  router.post('/webhooks/test', requireAuth, testDelivery);"
+     },
+     {
+      "n": 26,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 27,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 28,
+      "type": "ctx",
+      "text": "export async function listDeliveries(req: Request, res: Response) {"
+     },
+     {
+      "n": 29,
+      "type": "ctx",
+      "text": "  const rows = await deliveries.recent(req.params.webhookId, 20);"
+     },
+     {
+      "n": 30,
+      "type": "ctx",
+      "text": "  res.json(rows);"
+     },
+     {
+      "n": 31,
+      "type": "ctx",
+      "text": "}"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/webhooks/testDelivery.ts",
+    "from": 6,
+    "to": 9,
+    "severity": "critical",
+    "category": "security",
+    "title": "SSRF: arbitrary URL fetched from inside the VPC and response echoed",
+    "why": "No validation of scheme/host/resolved IP; any customer can make the server request internal services.",
+    "consequence": "Attackers read cloud metadata credentials (169.254.169.254) and internal admin endpoints, with the body returned to them.",
+    "fix": "Resolve DNS and block private/link-local/loopback ranges (pinning the resolved IP), allow only https, egress through a proxy."
+   },
+   {
+    "id": "i2",
+    "file": "src/webhooks/testDelivery.ts",
+    "from": 13,
+    "to": 13,
+    "severity": "major",
+    "category": "security",
+    "title": "Following redirects bypasses any host check",
+    "why": "A public URL can 302 to an internal address.",
+    "consequence": "SSRF filter bypass even after validation is added.",
+    "fix": "redirect: 'manual' (or re-validate each hop)."
+   },
+   {
+    "id": "i3",
+    "file": "src/webhooks/testDelivery.ts",
+    "from": 15,
+    "to": 15,
+    "severity": "major",
+    "category": "performance",
+    "title": "No timeout or body size cap",
+    "why": "DEFAULT_TIMEOUT_MS is declared but unused; resp.text() reads an unbounded body.",
+    "consequence": "Slow or huge responses tie up workers and memory; an easy DoS.",
+    "fix": "AbortSignal.timeout(DEFAULT_TIMEOUT_MS) and read the stream with a size cap (e.g. 64 KB)."
+   },
+   {
+    "id": "i4",
+    "file": "src/webhooks/testDelivery.ts",
+    "from": 18,
+    "to": 18,
+    "severity": "minor",
+    "category": "error-handling",
+    "title": "Error swallowed",
+    "why": "Customer sees status 0 with no reason (DNS failure, TLS error, timeout) and nothing is logged.",
+    "consequence": "Defeats the purpose of a debugging tool.",
+    "fix": "Return a sanitized error category and log the exception."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/webhooks/testDelivery.ts",
+    "from": 22,
+    "to": 22,
+    "note": "Numeric separator 10_000 is valid modern TS and readable; the issue is only that the constant is never used."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-14",
+  "title": "Refactor: introduce NotificationChannelStrategyFactory",
+  "level": "easy",
+  "author": "human",
+  "description": "Pure refactor, no behaviour change. Prepares for future channels (SMS, push) by introducing a strategy + factory layer. Email is the only channel today.",
+  "files": [
+   {
+    "path": "src/notifications/channels.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 1,
+      "type": "add",
+      "text": "export interface NotificationChannelStrategy {"
+     },
+     {
+      "n": 2,
+      "type": "add",
+      "text": "  send(userId: string, message: string): Promise<void>;"
+     },
+     {
+      "n": 3,
+      "type": "add",
+      "text": "}"
+     },
+     {
+      "n": 4,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 5,
+      "type": "add",
+      "text": "export abstract class AbstractNotificationChannelStrategy implements NotificationChannelStrategy {"
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": "  abstract send(userId: string, message: string): Promise<void>;"
+     },
+     {
+      "n": 7,
+      "type": "add",
+      "text": "}"
+     },
+     {
+      "n": 8,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "export class EmailNotificationChannelStrategy extends AbstractNotificationChannelStrategy {"
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": "  async send(userId: string, message: string) {"
+     },
+     {
+      "n": 11,
+      "type": "add",
+      "text": "    const user = await users.get(userId);"
+     },
+     {
+      "n": 12,
+      "type": "add",
+      "text": "    await mailer.send(user.email, message);"
+     },
+     {
+      "n": 13,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 14,
+      "type": "add",
+      "text": "}"
+     },
+     {
+      "n": 15,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 16,
+      "type": "add",
+      "text": "export class NotificationChannelStrategyFactory {"
+     },
+     {
+      "n": 17,
+      "type": "add",
+      "text": "  static create(channel: string): NotificationChannelStrategy {"
+     },
+     {
+      "n": 18,
+      "type": "add",
+      "text": "    switch (channel) {"
+     },
+     {
+      "n": 19,
+      "type": "add",
+      "text": "      case 'email':"
+     },
+     {
+      "n": 20,
+      "type": "add",
+      "text": "        return new EmailNotificationChannelStrategy();"
+     },
+     {
+      "n": 21,
+      "type": "add",
+      "text": "    }"
+     },
+     {
+      "n": 22,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 23,
+      "type": "add",
+      "text": "}"
+     }
+    ]
+   },
+   {
+    "path": "src/notifications/notify.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 1,
+      "type": "ctx",
+      "text": "import { preferences } from '../users/preferences';"
+     },
+     {
+      "n": 2,
+      "type": "ctx",
+      "text": "import { NotificationChannelStrategyFactory } from './channels';"
+     },
+     {
+      "n": 3,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 4,
+      "type": "ctx",
+      "text": "export async function notify(userId: string, message: string) {"
+     },
+     {
+      "n": 4,
+      "type": "del",
+      "text": "  const user = await users.get(userId);"
+     },
+     {
+      "n": 4,
+      "type": "del",
+      "text": "  await mailer.send(user.email, message);"
+     },
+     {
+      "n": 5,
+      "type": "add",
+      "text": "  const prefs = await preferences.get(userId);"
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": "  await NotificationChannelStrategyFactory.create(prefs.channel).send(userId, message);"
+     },
+     {
+      "n": 7,
+      "type": "ctx",
+      "text": "}"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/notifications/notify.ts",
+    "from": 6,
+    "to": 6,
+    "severity": "major",
+    "category": "logic",
+    "title": "Behaviour change: unknown/null channel now crashes",
+    "why": "Previously always emailed. Now prefs.channel (null for legacy users without a saved preference) falls through the switch, create() returns undefined, and .send throws.",
+    "consequence": "Users without a saved preference stop receiving notifications (password resets, receipts).",
+    "fix": "Default to 'email' and throw a descriptive error for unknown channels."
+   },
+   {
+    "id": "i2",
+    "file": "src/notifications/channels.ts",
+    "from": 18,
+    "to": 21,
+    "severity": "minor",
+    "category": "error-handling",
+    "title": "switch without default returns undefined",
+    "why": "Signature says NotificationChannelStrategy but runtime can return undefined.",
+    "consequence": "Errors surface far from the cause.",
+    "fix": "Add a default branch that throws."
+   },
+   {
+    "id": "i3",
+    "file": "src/notifications/channels.ts",
+    "from": 1,
+    "to": 7,
+    "severity": "minor",
+    "category": "abstraction",
+    "title": "Speculative abstraction: interface + abstract class + factory for one impl",
+    "why": "Three layers for a single email path; the abstract class adds nothing over the interface. YAGNI until SMS actually lands.",
+    "consequence": "Harder to read and change; future channels will likely need a different signature anyway.",
+    "fix": "Keep a plain function (or an interface + a small map) and add structure when a second channel exists."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/notifications/notify.ts",
+    "from": 5,
+    "to": 5,
+    "note": "Looking up preferences per notification is one extra query; acceptable at this volume and cached upstream."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-15",
+  "title": "feat(orders): include line items and customer in order history",
+  "level": "medium",
+  "author": "ai-agent",
+  "description": "Generated by coding agent.\n\n`GET /customers/:id/orders` now embeds `items` and `customer` for each order so the frontend can drop two extra calls. Efficient and fully typed. Also adds an ownership check.",
+  "context": "Prisma ORM. Power users (B2B) have tens of thousands of orders.",
+  "files": [
+   {
+    "path": "src/orders/history.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 3,
+      "type": "ctx",
+      "text": "import { prisma } from '../db';"
+     },
+     {
+      "n": 4,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 5,
+      "type": "ctx",
+      "text": "/**"
+     },
+     {
+      "n": 6,
+      "type": "ctx",
+      "text": " * Order history for the customer dashboard."
+     },
+     {
+      "n": 7,
+      "type": "ctx",
+      "text": " * Returns newest first."
+     },
+     {
+      "n": 8,
+      "type": "ctx",
+      "text": " */"
+     },
+     {
+      "n": 9,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 10,
+      "type": "ctx",
+      "text": "export async function orderHistory(customerId: string) {"
+     },
+     {
+      "n": 10,
+      "type": "del",
+      "text": "  return prisma.order.findMany({ where: { customerId }, take: 50, orderBy: { createdAt: 'desc' } });"
+     },
+     {
+      "n": 11,
+      "type": "add",
+      "text": "  const orders = await prisma.order.findMany({"
+     },
+     {
+      "n": 12,
+      "type": "add",
+      "text": "    where: { customerId },"
+     },
+     {
+      "n": 13,
+      "type": "add",
+      "text": "    orderBy: { createdAt: 'desc' },"
+     },
+     {
+      "n": 14,
+      "type": "add",
+      "text": "  });"
+     },
+     {
+      "n": 15,
+      "type": "add",
+      "text": "  const result = [];"
+     },
+     {
+      "n": 16,
+      "type": "add",
+      "text": "  for (const order of orders) {"
+     },
+     {
+      "n": 17,
+      "type": "add",
+      "text": "    const items = await prisma.orderItem.findMany({ where: { orderId: order.id } });"
+     },
+     {
+      "n": 18,
+      "type": "add",
+      "text": "    const customer = await prisma.customer.findUnique({ where: { id: order.customerId } });"
+     },
+     {
+      "n": 19,
+      "type": "add",
+      "text": "    result.push({ ...order, items, customer });"
+     },
+     {
+      "n": 20,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 21,
+      "type": "add",
+      "text": "  return result;"
+     },
+     {
+      "n": 22,
+      "type": "ctx",
+      "text": "}"
+     }
+    ]
+   },
+   {
+    "path": "src/orders/routes.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 30,
+      "type": "ctx",
+      "text": "router.get('/customers/:id/orders', requireAuth, async (req, res) => {"
+     },
+     {
+      "n": 31,
+      "type": "add",
+      "text": "  if (req.params.id !== req.user.customerId && !req.user.isStaff) return res.sendStatus(403);"
+     },
+     {
+      "n": 32,
+      "type": "ctx",
+      "text": "  res.json(await orderHistory(req.params.id));"
+     },
+     {
+      "n": 33,
+      "type": "ctx",
+      "text": "});"
+     },
+     {
+      "n": 34,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 35,
+      "type": "ctx",
+      "text": "router.get('/orders/:id', requireAuth, async (req, res) => {"
+     },
+     {
+      "n": 36,
+      "type": "ctx",
+      "text": "  const order = await prisma.order.findUnique({ where: { id: req.params.id } });"
+     },
+     {
+      "n": 37,
+      "type": "ctx",
+      "text": "  if (!order || order.customerId !== req.user.customerId) return res.sendStatus(404);"
+     },
+     {
+      "n": 38,
+      "type": "ctx",
+      "text": "  res.json(order);"
+     },
+     {
+      "n": 39,
+      "type": "ctx",
+      "text": "});"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/orders/history.ts",
+    "from": 16,
+    "to": 20,
+    "severity": "major",
+    "category": "performance",
+    "title": "N+1 queries (actually 2N+1)",
+    "why": "Two sequential queries per order inside a loop.",
+    "consequence": "For 50 orders that is 101 round trips; latency scales linearly and hammers the DB.",
+    "fix": "Use findMany with include: { items: true } (one or two queries total)."
+   },
+   {
+    "id": "i2",
+    "file": "src/orders/history.ts",
+    "from": 11,
+    "to": 14,
+    "severity": "critical",
+    "category": "performance",
+    "title": "Removed take: 50 makes query unbounded",
+    "why": "The original page size was dropped silently.",
+    "consequence": "B2B customers trigger tens of thousands of orders times 2 queries each: request timeouts and DB saturation.",
+    "fix": "Restore take with cursor pagination."
+   },
+   {
+    "id": "i3",
+    "file": "src/orders/history.ts",
+    "from": 18,
+    "to": 18,
+    "severity": "minor",
+    "category": "ai-assumption",
+    "title": "Fetches the same customer N times and embeds the full row",
+    "why": "All orders belong to customerId, yet the customer is fetched per order and the full row (incl. internal fields) is returned.",
+    "consequence": "Wasted queries; may leak internal customer fields to the client.",
+    "fix": "Fetch once (or not at all; the caller has it) and select only public fields."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/orders/routes.ts",
+    "from": 30,
+    "to": 31,
+    "note": "Ownership check is correct and good to add; 403 vs 404 is a style choice here."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-16",
+  "title": "Generic PATCH /users/:id",
+  "level": "hard",
+  "author": "human",
+  "description": "Replaces the single-field endpoints (name, locale, ...) with one PATCH endpoint. Less code, easier for the frontend.",
+  "context": "Sequelize. User model includes `role`, `emailVerified`, `orgId`, `stripeCustomerId`, `passwordHash`.",
+  "files": [
+   {
+    "path": "src/users/routes.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 31,
+      "type": "ctx",
+      "text": "import { Router } from 'express';"
+     },
+     {
+      "n": 32,
+      "type": "ctx",
+      "text": "import { requireAuth } from '../auth/middleware';"
+     },
+     {
+      "n": 33,
+      "type": "ctx",
+      "text": "import { deprecated } from '../http/deprecated';"
+     },
+     {
+      "n": 34,
+      "type": "ctx",
+      "text": "import { User } from './model';"
+     },
+     {
+      "n": 35,
+      "type": "ctx",
+      "text": "import { updateName, updateLocale, getMe } from './handlers';"
+     },
+     {
+      "n": 36,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 37,
+      "type": "ctx",
+      "text": "const router = Router();"
+     },
+     {
+      "n": 38,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 39,
+      "type": "ctx",
+      "text": "router.get('/users/me', requireAuth, getMe);"
+     },
+     {
+      "n": 39,
+      "type": "del",
+      "text": "router.put('/users/me/name', requireAuth, updateName);"
+     },
+     {
+      "n": 39,
+      "type": "del",
+      "text": "router.put('/users/me/locale', requireAuth, updateLocale);"
+     },
+     {
+      "n": 40,
+      "type": "add",
+      "text": "router.patch('/users/:id', requireAuth, async (req, res) => {"
+     },
+     {
+      "n": 41,
+      "type": "add",
+      "text": "  const user = await User.findByPk(req.params.id);"
+     },
+     {
+      "n": 42,
+      "type": "add",
+      "text": "  if (!user) return res.status(404).end();"
+     },
+     {
+      "n": 43,
+      "type": "add",
+      "text": "  await user.update({ ...req.body, updatedAt: new Date() });"
+     },
+     {
+      "n": 44,
+      "type": "add",
+      "text": "  res.json(user);"
+     },
+     {
+      "n": 45,
+      "type": "add",
+      "text": "});"
+     },
+     {
+      "n": 46,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 47,
+      "type": "add",
+      "text": "router.put('/users/me/name', requireAuth, deprecated(updateName));"
+     },
+     {
+      "n": 48,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 49,
+      "type": "ctx",
+      "text": "router.delete('/users/me', requireAuth, async (req, res) => {"
+     },
+     {
+      "n": 50,
+      "type": "ctx",
+      "text": "  await User.destroy({ where: { id: req.user.id } });"
+     },
+     {
+      "n": 51,
+      "type": "ctx",
+      "text": "  res.status(204).end();"
+     },
+     {
+      "n": 52,
+      "type": "ctx",
+      "text": "});"
+     },
+     {
+      "n": 53,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 54,
+      "type": "ctx",
+      "text": "// Admin-only endpoints live in src/admin/users.ts"
+     },
+     {
+      "n": 55,
+      "type": "ctx",
+      "text": "router.get('/users/:id/public', async (req, res) => {"
+     },
+     {
+      "n": 56,
+      "type": "ctx",
+      "text": "  const user = await User.findByPk(req.params.id, { attributes: ['id', 'name', 'avatarUrl'] });"
+     },
+     {
+      "n": 57,
+      "type": "ctx",
+      "text": "  res.json(user);"
+     },
+     {
+      "n": 58,
+      "type": "ctx",
+      "text": "});"
+     },
+     {
+      "n": 59,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 60,
+      "type": "ctx",
+      "text": "export default router;"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/users/routes.ts",
+    "from": 40,
+    "to": 42,
+    "severity": "critical",
+    "category": "security",
+    "title": "Missing authorization: any user can edit any user (IDOR)",
+    "why": "Only authentication is checked; no req.user.id === params.id or admin check.",
+    "consequence": "Any logged-in user can change another user's profile by iterating ids.",
+    "fix": "Require params.id === req.user.id (or use /users/me) unless the caller has an admin role."
+   },
+   {
+    "id": "i2",
+    "file": "src/users/routes.ts",
+    "from": 43,
+    "to": 43,
+    "severity": "critical",
+    "category": "security",
+    "title": "Mass assignment of req.body",
+    "why": "Spreading the body allows setting role, emailVerified, orgId, stripeCustomerId.",
+    "consequence": "Privilege escalation to admin, joining other orgs, billing fraud.",
+    "fix": "Pick an explicit allow-list of fields and validate them with a schema."
+   },
+   {
+    "id": "i3",
+    "file": "src/users/routes.ts",
+    "from": 44,
+    "to": 44,
+    "severity": "major",
+    "category": "security",
+    "title": "Returns full model including sensitive fields",
+    "why": "res.json(user) serializes passwordHash and internal ids unless toJSON is overridden.",
+    "consequence": "Leaks password hashes to the client.",
+    "fix": "Return a serializer/DTO with public fields only."
+   },
+   {
+    "id": "i4",
+    "file": "src/users/routes.ts",
+    "from": 39,
+    "to": 40,
+    "severity": "minor",
+    "category": "api-compat",
+    "title": "Removed /users/me/locale with no deprecation",
+    "why": "The name endpoint is kept as deprecated, but the locale endpoint is deleted outright.",
+    "consequence": "Older mobile clients get 404 when changing language.",
+    "fix": "Keep it as deprecated like the name endpoint."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/users/routes.ts",
+    "from": 47,
+    "to": 47,
+    "note": "Wrapping the old endpoint in a deprecated() middleware is the right migration path."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-17",
+  "title": "feat(search): price range filter for product search",
+  "level": "medium",
+  "author": "ai-agent",
+  "description": "Generated by coding agent.\n\nAdds `minPrice` / `maxPrice` (dollars) query params to product search using an Elasticsearch range filter. Fuzzy matching is enabled for better relevance.",
+  "context": "Index mapping: `price_cents` (long), `title` (text). Client is `@elastic/elasticsearch` v8.",
+  "files": [
+   {
+    "path": "src/search/products.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 12,
+      "type": "ctx",
+      "text": "import { es } from './client';"
+     },
+     {
+      "n": 13,
+      "type": "ctx",
+      "text": "import { SearchOpts } from './types';"
+     },
+     {
+      "n": 14,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 15,
+      "type": "ctx",
+      "text": "export async function searchProducts(q: string, opts: SearchOpts) {"
+     },
+     {
+      "n": 16,
+      "type": "add",
+      "text": "  const filters: any[] = [];"
+     },
+     {
+      "n": 17,
+      "type": "add",
+      "text": "  if (opts.minPrice || opts.maxPrice) {"
+     },
+     {
+      "n": 18,
+      "type": "add",
+      "text": "    filters.push({ range: { price: { gte: opts.minPrice, lte: opts.maxPrice } } });"
+     },
+     {
+      "n": 19,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 20,
+      "type": "ctx",
+      "text": "  const res = await es.search({"
+     },
+     {
+      "n": 21,
+      "type": "ctx",
+      "text": "    index: 'products',"
+     },
+     {
+      "n": 22,
+      "type": "ctx",
+      "text": "    query: {"
+     },
+     {
+      "n": 23,
+      "type": "ctx",
+      "text": "      bool: {"
+     },
+     {
+      "n": 23,
+      "type": "del",
+      "text": "        must: { match: { title: q } },"
+     },
+     {
+      "n": 24,
+      "type": "add",
+      "text": "        must: { query_string: { query: q + '~', fuzzy_auto: true } },"
+     },
+     {
+      "n": 25,
+      "type": "add",
+      "text": "        filter: filters,"
+     },
+     {
+      "n": 26,
+      "type": "ctx",
+      "text": "      },"
+     },
+     {
+      "n": 27,
+      "type": "ctx",
+      "text": "    },"
+     },
+     {
+      "n": 28,
+      "type": "add",
+      "text": "    size: opts.size,"
+     },
+     {
+      "n": 29,
+      "type": "ctx",
+      "text": "  });"
+     },
+     {
+      "n": 30,
+      "type": "ctx",
+      "text": "  return res.hits.hits.map((h) => h._source);"
+     },
+     {
+      "n": 31,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 32,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 33,
+      "type": "ctx",
+      "text": "export async function suggest(prefix: string) {"
+     },
+     {
+      "n": 34,
+      "type": "ctx",
+      "text": "  const res = await es.search({"
+     },
+     {
+      "n": 35,
+      "type": "ctx",
+      "text": "    index: 'products',"
+     },
+     {
+      "n": 36,
+      "type": "ctx",
+      "text": "    suggest: { title: { prefix, completion: { field: 'title_suggest', size: 5 } } },"
+     },
+     {
+      "n": 37,
+      "type": "ctx",
+      "text": "  });"
+     },
+     {
+      "n": 38,
+      "type": "ctx",
+      "text": "  return res.suggest?.title?.[0]?.options ?? [];"
+     },
+     {
+      "n": 39,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 40,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 41,
+      "type": "ctx",
+      "text": "export const DEFAULT_SIZE = 20;"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/search/products.ts",
+    "from": 18,
+    "to": 18,
+    "severity": "critical",
+    "category": "ai-assumption",
+    "title": "Wrong field and unit: price vs price_cents",
+    "why": "Mapping has price_cents in cents; field \"price\" does not exist, and dollars are not converted.",
+    "consequence": "A range on a missing field matches nothing: any price filter returns zero results.",
+    "fix": "Filter on price_cents with Math.round(min*100) / Math.round(max*100)."
+   },
+   {
+    "id": "i2",
+    "file": "src/search/products.ts",
+    "from": 24,
+    "to": 24,
+    "severity": "major",
+    "category": "ai-assumption",
+    "title": "query_string with raw user input; fuzzy_auto is not a real option",
+    "why": "query_string parses Lucene syntax, so input like \"kids (3+\" throws a parse error, and users can target arbitrary fields. fuzzy_auto is hallucinated; ES rejects unknown params. Fuzzy on only the last term via \"~\" is also not what was intended.",
+    "consequence": "Every search request fails due to the unknown param; after that, common input (quotes, parentheses) 400s.",
+    "fix": "Keep match with fuzziness: 'AUTO' (or use simple_query_string)."
+   },
+   {
+    "id": "i3",
+    "file": "src/search/products.ts",
+    "from": 17,
+    "to": 17,
+    "severity": "minor",
+    "category": "edge-case",
+    "title": "Truthiness check ignores 0",
+    "why": "maxPrice=0 (free items) is treated as \"not set\".",
+    "consequence": "Filtering for free products returns everything.",
+    "fix": "Check !== undefined."
+   },
+   {
+    "id": "i4",
+    "file": "src/search/products.ts",
+    "from": 28,
+    "to": 28,
+    "severity": "minor",
+    "category": "performance",
+    "title": "Unbounded client-controlled size",
+    "why": "size passed straight from the request.",
+    "consequence": "size=100000 hits max_result_window errors or makes heavy queries.",
+    "fix": "Clamp to e.g. 1..100 with a default."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/search/products.ts",
+    "from": 16,
+    "to": 16,
+    "note": "any[] for ES filter clauses is a pragmatic shortcut; typing with estypes.QueryDslQueryContainer is nicer but not required."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-18",
+  "title": "Send daily activity digest at 8am",
+  "level": "easy",
+  "author": "human",
+  "description": "Cron runs hourly; at 8am we send each user a digest of yesterday's activity.",
+  "context": "Servers run in UTC. Users have an IANA `timezone` field. date-fns-tz is available.",
+  "files": [
+   {
+    "path": "src/digest/job.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 1,
+      "type": "ctx",
+      "text": "import { startOfDay, subDays } from 'date-fns';"
+     },
+     {
+      "n": 2,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 3,
+      "type": "add",
+      "text": "export async function runHourly() {"
+     },
+     {
+      "n": 4,
+      "type": "add",
+      "text": "  const now = new Date();"
+     },
+     {
+      "n": 5,
+      "type": "add",
+      "text": "  if (now.getHours() !== 8) return;"
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 7,
+      "type": "add",
+      "text": "  const users = await db.users.findAll({ where: { digestEnabled: true } });"
+     },
+     {
+      "n": 8,
+      "type": "add",
+      "text": "  const from = startOfDay(subDays(now, 1));"
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "  const to = startOfDay(now);"
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": "  for (const u of users) {"
+     },
+     {
+      "n": 11,
+      "type": "add",
+      "text": "    const events = await db.events.findAll({"
+     },
+     {
+      "n": 12,
+      "type": "add",
+      "text": "      where: { userId: u.id, createdAt: { gte: from, lte: to } },"
+     },
+     {
+      "n": 13,
+      "type": "add",
+      "text": "    });"
+     },
+     {
+      "n": 14,
+      "type": "add",
+      "text": "    if (events.length === 0) continue;"
+     },
+     {
+      "n": 15,
+      "type": "add",
+      "text": "    await sendDigest(u, events);"
+     },
+     {
+      "n": 16,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 17,
+      "type": "add",
+      "text": "}"
+     },
+     {
+      "n": 18,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 19,
+      "type": "ctx",
+      "text": "async function sendDigest(user, events) {"
+     },
+     {
+      "n": 20,
+      "type": "ctx",
+      "text": "  const html = await renderTemplate('daily-digest', { name: user.name, events });"
+     },
+     {
+      "n": 21,
+      "type": "ctx",
+      "text": "  await mailer.send(user.email, 'Your daily activity', html);"
+     },
+     {
+      "n": 22,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 23,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 24,
+      "type": "ctx",
+      "text": "export async function previewDigest(userId: string) {"
+     },
+     {
+      "n": 25,
+      "type": "ctx",
+      "text": "  const user = await db.users.findByPk(userId);"
+     },
+     {
+      "n": 26,
+      "type": "ctx",
+      "text": "  const now = new Date();"
+     },
+     {
+      "n": 27,
+      "type": "ctx",
+      "text": "  const events = await db.events.findAll({"
+     },
+     {
+      "n": 28,
+      "type": "ctx",
+      "text": "    where: { userId, createdAt: { gte: startOfDay(subDays(now, 1)), lt: startOfDay(now) } },"
+     },
+     {
+      "n": 29,
+      "type": "ctx",
+      "text": "  });"
+     },
+     {
+      "n": 30,
+      "type": "ctx",
+      "text": "  return renderTemplate('daily-digest', { name: user.name, events });"
+     },
+     {
+      "n": 31,
+      "type": "ctx",
+      "text": "}"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/digest/job.ts",
+    "from": 5,
+    "to": 5,
+    "severity": "major",
+    "category": "edge-case",
+    "title": "Uses server (UTC) hour, ignores user timezone",
+    "why": "getHours() is server local time, so everyone gets it at 08:00 UTC; \"yesterday\" is also computed in UTC.",
+    "consequence": "US users get digests in the middle of the night, Asia users in the afternoon; the day window is wrong for most users.",
+    "fix": "Per user: compute local hour via utcToZonedTime(now, u.timezone), select users whose local hour is 8, and compute day bounds in their zone."
+   },
+   {
+    "id": "i2",
+    "file": "src/digest/job.ts",
+    "from": 12,
+    "to": 12,
+    "severity": "minor",
+    "category": "edge-case",
+    "title": "Inclusive upper bound double-counts midnight events",
+    "why": "lte: to includes events at exactly 00:00:00 today, which also appear in tomorrow's digest.",
+    "consequence": "Occasional duplicates across digests.",
+    "fix": "Use lt for the upper bound (half-open interval)."
+   },
+   {
+    "id": "i3",
+    "file": "src/digest/job.ts",
+    "from": 15,
+    "to": 15,
+    "severity": "major",
+    "category": "error-handling",
+    "title": "One failure aborts all remaining users; rerun re-sends",
+    "why": "An exception in sendDigest exits the loop; there is no record of who was sent, so a retry of the job resends.",
+    "consequence": "Many users silently miss their digest, or get duplicates on retry.",
+    "fix": "Catch per user, log and continue; record a sent marker (userId, date) for idempotency."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/digest/job.ts",
+    "from": 7,
+    "to": 7,
+    "note": "Loading all digest users is acceptable at a few thousand users; worth batching later but not blocking."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-19",
+  "title": "Make payment capture resilient to gateway timeouts",
+  "level": "hard",
+  "author": "human",
+  "description": "The gateway times out ~0.5% of the time on capture. This wraps `createCharge` in a retry with backoff so checkout does not fail.",
+  "context": "Gateway supports an `Idempotency-Key` header. Charges are not idempotent without it.",
+  "files": [
+   {
+    "path": "src/payments/capture.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 13,
+      "type": "ctx",
+      "text": "import { gateway } from './gateway';"
+     },
+     {
+      "n": 14,
+      "type": "ctx",
+      "text": "import { db } from '../db';"
+     },
+     {
+      "n": 15,
+      "type": "ctx",
+      "text": "import { logger } from '../logger';"
+     },
+     {
+      "n": 16,
+      "type": "ctx",
+      "text": "import { Order } from '../orders/types';"
+     },
+     {
+      "n": 17,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 18,
+      "type": "ctx",
+      "text": "const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));"
+     },
+     {
+      "n": 19,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 20,
+      "type": "add",
+      "text": "async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {"
+     },
+     {
+      "n": 21,
+      "type": "add",
+      "text": "  let delay = 200;"
+     },
+     {
+      "n": 22,
+      "type": "add",
+      "text": "  for (let i = 0; i < attempts; i++) {"
+     },
+     {
+      "n": 23,
+      "type": "add",
+      "text": "    try {"
+     },
+     {
+      "n": 24,
+      "type": "add",
+      "text": "      return await fn();"
+     },
+     {
+      "n": 25,
+      "type": "add",
+      "text": "    } catch (e) {"
+     },
+     {
+      "n": 26,
+      "type": "add",
+      "text": "      if (i === attempts - 1) throw e;"
+     },
+     {
+      "n": 27,
+      "type": "add",
+      "text": "      await sleep(delay);"
+     },
+     {
+      "n": 28,
+      "type": "add",
+      "text": "      delay *= 2;"
+     },
+     {
+      "n": 29,
+      "type": "add",
+      "text": "    }"
+     },
+     {
+      "n": 30,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 31,
+      "type": "add",
+      "text": "  throw new Error('unreachable');"
+     },
+     {
+      "n": 32,
+      "type": "add",
+      "text": "}"
+     },
+     {
+      "n": 33,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 34,
+      "type": "ctx",
+      "text": "export async function capture(order: Order) {"
+     },
+     {
+      "n": 34,
+      "type": "del",
+      "text": "  const charge = await gateway.createCharge({ amount: order.totalCents, source: order.paymentMethodId });"
+     },
+     {
+      "n": 35,
+      "type": "add",
+      "text": "  const charge = await withRetry(() =>"
+     },
+     {
+      "n": 36,
+      "type": "add",
+      "text": "    gateway.createCharge({ amount: order.totalCents, source: order.paymentMethodId }),"
+     },
+     {
+      "n": 37,
+      "type": "add",
+      "text": "  );"
+     },
+     {
+      "n": 37,
+      "type": "del",
+      "text": "  await db.orders.update(order.id, { chargeId: charge.id, status: 'paid' });"
+     },
+     {
+      "n": 38,
+      "type": "add",
+      "text": "  try {"
+     },
+     {
+      "n": 39,
+      "type": "add",
+      "text": "    await db.orders.update(order.id, { chargeId: charge.id, status: 'paid' });"
+     },
+     {
+      "n": 40,
+      "type": "add",
+      "text": "  } catch (e) {"
+     },
+     {
+      "n": 41,
+      "type": "add",
+      "text": "    logger.error('failed to record charge', e);"
+     },
+     {
+      "n": 42,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 43,
+      "type": "ctx",
+      "text": "}"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/payments/capture.ts",
+    "from": 35,
+    "to": 37,
+    "severity": "critical",
+    "category": "error-handling",
+    "title": "Retrying non-idempotent charge without idempotency key",
+    "why": "A timeout does not mean the charge failed; retrying creates a new charge.",
+    "consequence": "Customers are double or triple charged on exactly the timeouts this targets.",
+    "fix": "Pass a stable Idempotency-Key (e.g. 'capture:' + order.id) and retry only on timeout/5xx/network errors."
+   },
+   {
+    "id": "i2",
+    "file": "src/payments/capture.ts",
+    "from": 39,
+    "to": 42,
+    "severity": "critical",
+    "category": "error-handling",
+    "title": "Swallowed DB error after successful charge",
+    "why": "If recording fails, capture() resolves successfully but the order stays unpaid with no chargeId.",
+    "consequence": "Customer charged, order never fulfilled, no reconciliation trail beyond a log line.",
+    "fix": "Rethrow (or enqueue a reconciliation job) so the failure is visible; persist the charge id durably."
+   },
+   {
+    "id": "i3",
+    "file": "src/payments/capture.ts",
+    "from": 35,
+    "to": 37,
+    "severity": "minor",
+    "category": "error-handling",
+    "title": "Retries card declines too",
+    "why": "withRetry retries every error including 4xx declines.",
+    "consequence": "Extra latency and repeated declined attempts that can trigger issuer fraud blocks.",
+    "fix": "Accept an isRetryable predicate."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/payments/capture.ts",
+    "from": 20,
+    "to": 32,
+    "note": "The backoff helper itself is fine (no jitter, but at this scale that is a preference). The problem is what it is applied to."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-20",
+  "title": "Rename accounts.plan to plan_tier and drop legacy enum value",
+  "level": "medium",
+  "author": "human",
+  "description": "Naming cleanup ahead of the pricing revamp. Renames the column, folds `legacy_gold` into `gold`, and removes the `legacy_gold` enum value.\n\nApp code updated in the same PR.",
+  "context": "Postgres. Rolling deploys: old and new app versions run side by side for ~15 minutes, migrations run first. `accounts` has 8M rows.",
+  "files": [
+   {
+    "path": "migrations/20261205_plan_tier.sql",
+    "language": "sql",
+    "lines": [
+     {
+      "n": 1,
+      "type": "add",
+      "text": "BEGIN;"
+     },
+     {
+      "n": 2,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 3,
+      "type": "add",
+      "text": "ALTER TABLE accounts RENAME COLUMN plan TO plan_tier;"
+     },
+     {
+      "n": 4,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 5,
+      "type": "add",
+      "text": "UPDATE accounts SET plan_tier = 'gold' WHERE plan_tier = 'legacy_gold';"
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 7,
+      "type": "add",
+      "text": "ALTER TYPE plan_enum RENAME TO plan_enum_old;"
+     },
+     {
+      "n": 8,
+      "type": "add",
+      "text": "CREATE TYPE plan_enum AS ENUM ('free', 'pro', 'gold', 'enterprise');"
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "ALTER TABLE accounts ALTER COLUMN plan_tier TYPE plan_enum USING plan_tier::text::plan_enum;"
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": "DROP TYPE plan_enum_old;"
+     },
+     {
+      "n": 11,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 12,
+      "type": "add",
+      "text": "COMMIT;"
+     },
+     {
+      "n": 13,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 14,
+      "type": "ctx",
+      "text": "-- down migration intentionally omitted"
+     },
+     {
+      "n": 15,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 16,
+      "type": "ctx",
+      "text": "-- Verified locally with:"
+     },
+     {
+      "n": 17,
+      "type": "ctx",
+      "text": "--   SELECT plan_tier, count(*) FROM accounts GROUP BY 1;"
+     },
+     {
+      "n": 18,
+      "type": "ctx",
+      "text": "-- legacy_gold count on prod snapshot: 41,212"
+     }
+    ]
+   },
+   {
+    "path": "src/accounts/repo.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 6,
+      "type": "ctx",
+      "text": "import { db } from '../db';"
+     },
+     {
+      "n": 7,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 8,
+      "type": "ctx",
+      "text": "export function getAccount(accountId: string) {"
+     },
+     {
+      "n": 9,
+      "type": "ctx",
+      "text": "  return db.oneOrNone('SELECT * FROM accounts WHERE id = $1', [accountId]);"
+     },
+     {
+      "n": 10,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 11,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 12,
+      "type": "ctx",
+      "text": "export function getPlan(accountId: string) {"
+     },
+     {
+      "n": 12,
+      "type": "del",
+      "text": "  return db.one('SELECT plan FROM accounts WHERE id = $1', [accountId]);"
+     },
+     {
+      "n": 13,
+      "type": "add",
+      "text": "  return db.one('SELECT plan_tier FROM accounts WHERE id = $1', [accountId]);"
+     },
+     {
+      "n": 14,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 15,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 16,
+      "type": "ctx",
+      "text": "export function setPlan(accountId: string, tier: string) {"
+     },
+     {
+      "n": 17,
+      "type": "ctx",
+      "text": "  return db.none('UPDATE accounts SET plan_tier = $2 WHERE id = $1', [accountId, tier]);"
+     },
+     {
+      "n": 18,
+      "type": "ctx",
+      "text": "}"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "migrations/20261205_plan_tier.sql",
+    "from": 3,
+    "to": 3,
+    "severity": "critical",
+    "category": "api-compat",
+    "title": "Column rename breaks old app version during rollout",
+    "why": "Old pods still SELECT plan; after the migration runs they error until fully replaced.",
+    "consequence": "~15 minutes of failed requests on every endpoint that reads plan (including entitlement checks).",
+    "fix": "Expand/contract: add plan_tier, dual-write, backfill, switch reads, drop plan in a later release."
+   },
+   {
+    "id": "i2",
+    "file": "migrations/20261205_plan_tier.sql",
+    "from": 5,
+    "to": 5,
+    "severity": "major",
+    "category": "database",
+    "title": "Backfill inside the DDL transaction holds locks",
+    "why": "The UPDATE runs in the same transaction as the RENAME, which already holds ACCESS EXCLUSIVE on accounts.",
+    "consequence": "Every read and write on accounts (logins included) blocks until the whole migration commits.",
+    "fix": "Backfill in batches in a separate step outside the DDL transaction."
+   },
+   {
+    "id": "i3",
+    "file": "migrations/20261205_plan_tier.sql",
+    "from": 7,
+    "to": 9,
+    "severity": "major",
+    "category": "database",
+    "title": "Enum type swap rewrites the 8M-row table under exclusive lock",
+    "why": "ALTER COLUMN TYPE ... USING forces a full table rewrite plus index rebuilds.",
+    "consequence": "Accounts table locked for minutes in prod.",
+    "fix": "Leave the unused enum value in place (harmless), or move to text + CHECK constraint during a maintenance window."
+   },
+   {
+    "id": "i4",
+    "file": "src/accounts/repo.ts",
+    "from": 13,
+    "to": 13,
+    "severity": "minor",
+    "category": "api-compat",
+    "title": "Returned row key changes from plan to plan_tier",
+    "why": "Callers reading row.plan now get undefined; not all callers are updated in this diff.",
+    "consequence": "Silent fallbacks to free tier where code does row.plan ?? \"free\".",
+    "fix": "SELECT plan_tier AS plan until callers migrate, or grep and update all callers."
+   }
+  ],
+  "fine": [
+   {
+    "file": "migrations/20261205_plan_tier.sql",
+    "from": 1,
+    "to": 1,
+    "note": "Explicit BEGIN/COMMIT is redundant with a migration runner that already wraps transactions, but harmless."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-21",
+  "title": "feat(billing): compute invoice totals with tax",
+  "level": "medium",
+  "author": "ai-agent",
+  "description": "Generated by coding agent.\n\nAdds `computeInvoiceTotal` which sums line items and applies tax. Handles all currencies correctly.",
+  "context": "Line items carry `amountCents` and `currency`. Invoices carry `taxRateBps` (basis points). Shared helper `money.js` exports `sumMoney(items)` (throws on mixed currency, returns 0 for empty) and `applyRate(cents, rateBps)` (integer, half-up).",
+  "files": [
+   {
+    "path": "src/billing/invoiceTotal.js",
+    "language": "js",
+    "lines": [
+     {
+      "n": 1,
+      "type": "add",
+      "text": "// Computes invoice total including tax."
+     },
+     {
+      "n": 2,
+      "type": "add",
+      "text": "function computeInvoiceTotal(invoice) {"
+     },
+     {
+      "n": 3,
+      "type": "add",
+      "text": "  const subtotal = invoice.lineItems.reduce((acc, li) => acc + li.amountCents);"
+     },
+     {
+      "n": 4,
+      "type": "add",
+      "text": "  const currency = invoice.lineItems[0].currency;"
+     },
+     {
+      "n": 5,
+      "type": "add",
+      "text": "  const tax = Number(((subtotal * invoice.taxRate) / 100).toFixed(0));"
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": "  return {"
+     },
+     {
+      "n": 7,
+      "type": "add",
+      "text": "    currency,"
+     },
+     {
+      "n": 8,
+      "type": "add",
+      "text": "    subtotalCents: subtotal,"
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "    taxCents: tax,"
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": "    totalCents: subtotal + tax,"
+     },
+     {
+      "n": 11,
+      "type": "add",
+      "text": "  };"
+     },
+     {
+      "n": 12,
+      "type": "add",
+      "text": "}"
+     },
+     {
+      "n": 13,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 14,
+      "type": "add",
+      "text": "module.exports = { computeInvoiceTotal };"
+     }
+    ]
+   },
+   {
+    "path": "src/billing/invoiceTotal.test.js",
+    "language": "js",
+    "lines": [
+     {
+      "n": 1,
+      "type": "add",
+      "text": "const { computeInvoiceTotal } = require('./invoiceTotal');"
+     },
+     {
+      "n": 2,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 3,
+      "type": "add",
+      "text": "test('computes totals', () => {"
+     },
+     {
+      "n": 4,
+      "type": "add",
+      "text": "  const inv = { taxRate: 10, lineItems: [{ amountCents: 1000, currency: 'USD' }] };"
+     },
+     {
+      "n": 5,
+      "type": "add",
+      "text": "  expect(computeInvoiceTotal(inv).totalCents).toBe(1100);"
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": "});"
+     },
+     {
+      "n": 7,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 8,
+      "type": "ctx",
+      "text": "test('returns currency of the invoice', () => {"
+     },
+     {
+      "n": 9,
+      "type": "ctx",
+      "text": "  const inv = { taxRate: 0, lineItems: [{ amountCents: 500, currency: 'EUR' }] };"
+     },
+     {
+      "n": 10,
+      "type": "ctx",
+      "text": "  expect(computeInvoiceTotal(inv).currency).toBe('EUR');"
+     },
+     {
+      "n": 11,
+      "type": "ctx",
+      "text": "});"
+     },
+     {
+      "n": 12,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 13,
+      "type": "ctx",
+      "text": "test('zero tax', () => {"
+     },
+     {
+      "n": 14,
+      "type": "ctx",
+      "text": "  const inv = { taxRate: 0, lineItems: [{ amountCents: 500, currency: 'EUR' }] };"
+     },
+     {
+      "n": 15,
+      "type": "ctx",
+      "text": "  expect(computeInvoiceTotal(inv).taxCents).toBe(0);"
+     },
+     {
+      "n": 16,
+      "type": "ctx",
+      "text": "});"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/billing/invoiceTotal.js",
+    "from": 3,
+    "to": 3,
+    "severity": "critical",
+    "category": "logic",
+    "title": "reduce without initial value",
+    "why": "acc starts as the first line item object, so with 2+ items the subtotal is string concatenation (\"[object Object]500\"); empty invoices throw TypeError.",
+    "consequence": "Every multi-item invoice total is garbage; empty/draft invoices crash.",
+    "fix": "Use sumMoney(invoice.lineItems) from money.js (or reduce with initial 0)."
+   },
+   {
+    "id": "i2",
+    "file": "src/billing/invoiceTotal.js",
+    "from": 4,
+    "to": 4,
+    "severity": "major",
+    "category": "ai-assumption",
+    "title": "Assumes single currency (contradicts \"all currencies\")",
+    "why": "Takes currency from the first item and blindly sums mixed currencies; also crashes on an empty array. sumMoney already enforces this.",
+    "consequence": "EUR + USD items summed as if same currency: wrong invoice amounts.",
+    "fix": "Use the existing helper, which throws on mixed currency."
+   },
+   {
+    "id": "i3",
+    "file": "src/billing/invoiceTotal.js",
+    "from": 5,
+    "to": 5,
+    "severity": "major",
+    "category": "ai-assumption",
+    "title": "Invented taxRate field and float rounding instead of applyRate",
+    "why": "Invoices have taxRateBps, not taxRate, so tax is NaN in production. toFixed rounding on floats is also inconsistent with the ledger helper.",
+    "consequence": "totalCents is NaN on real invoices; penny mismatches vs. ledger once fixed naively.",
+    "fix": "applyRate(subtotal, invoice.taxRateBps)."
+   },
+   {
+    "id": "i4",
+    "file": "src/billing/invoiceTotal.test.js",
+    "from": 4,
+    "to": 5,
+    "severity": "minor",
+    "category": "tests",
+    "title": "Test encodes the wrong assumptions and only covers one item",
+    "why": "Fixture uses the invented taxRate field and a single line item, the only case where the reduce bug is invisible.",
+    "consequence": "Green test while production is broken.",
+    "fix": "Use real invoice shape (taxRateBps), test multiple items, empty invoice and mixed currency."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/billing/invoiceTotal.js",
+    "from": 14,
+    "to": 14,
+    "note": "CommonJS export matches the rest of the billing package."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-22",
+  "title": "Add request-id to API logs",
+  "level": "easy",
+  "author": "human",
+  "description": "Adds an Express middleware that assigns an `x-request-id` (or reuses the incoming one from the load balancer) and attaches a child logger to `req.log`.",
+  "context": "All traffic arrives via an internal load balancer that already sets x-request-id; the logger JSON-encodes fields.",
+  "files": [
+   {
+    "path": "src/middleware/requestId.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 1,
+      "type": "add",
+      "text": "import { randomUUID } from 'crypto';"
+     },
+     {
+      "n": 2,
+      "type": "add",
+      "text": "import { logger } from '../logger';"
+     },
+     {
+      "n": 3,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 4,
+      "type": "add",
+      "text": "export function requestId(req, res, next) {"
+     },
+     {
+      "n": 5,
+      "type": "add",
+      "text": "  const id = req.headers['x-request-id'] || randomUUID();"
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": "  req.id = id;"
+     },
+     {
+      "n": 7,
+      "type": "add",
+      "text": "  res.setHeader('x-request-id', id);"
+     },
+     {
+      "n": 8,
+      "type": "add",
+      "text": "  req.log = logger.child({ requestId: id });"
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "  next();"
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": "}"
+     },
+     {
+      "n": 11,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 12,
+      "type": "ctx",
+      "text": "export function getRequestId(req): string | undefined {"
+     },
+     {
+      "n": 13,
+      "type": "ctx",
+      "text": "  return req.id;"
+     },
+     {
+      "n": 14,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 15,
+      "type": "ctx",
+      "text": "export const REQUEST_ID_HEADER = 'x-request-id';"
+     }
+    ]
+   },
+   {
+    "path": "src/app.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 6,
+      "type": "ctx",
+      "text": "import express from 'express';"
+     },
+     {
+      "n": 7,
+      "type": "ctx",
+      "text": "import helmet from 'helmet';"
+     },
+     {
+      "n": 8,
+      "type": "ctx",
+      "text": "import { routes } from './routes';"
+     },
+     {
+      "n": 9,
+      "type": "ctx",
+      "text": "import { requestId } from './middleware/requestId';"
+     },
+     {
+      "n": 10,
+      "type": "ctx",
+      "text": "import { errorHandler } from './middleware/errors';"
+     },
+     {
+      "n": 11,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 12,
+      "type": "ctx",
+      "text": "const app = express();"
+     },
+     {
+      "n": 13,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 14,
+      "type": "ctx",
+      "text": "app.use(helmet());"
+     },
+     {
+      "n": 15,
+      "type": "ctx",
+      "text": "app.use(express.json());"
+     },
+     {
+      "n": 16,
+      "type": "add",
+      "text": "app.use(requestId);"
+     },
+     {
+      "n": 17,
+      "type": "ctx",
+      "text": "app.use(routes);"
+     },
+     {
+      "n": 18,
+      "type": "ctx",
+      "text": "app.use(errorHandler);"
+     },
+     {
+      "n": 19,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 20,
+      "type": "ctx",
+      "text": "export default app;"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/middleware/requestId.ts",
+    "from": 5,
+    "to": 5,
+    "severity": "minor",
+    "category": "security",
+    "title": "Incoming request id used without validation",
+    "why": "The header value goes into logs and a response header with no length/charset check. Risk is low because the LB sets it and the logger JSON-encodes.",
+    "consequence": "Possible log bloat or confusing ids if a client bypasses the LB.",
+    "fix": "Accept only /^[A-Za-z0-9-]{1,64}$/; otherwise generate one."
+   },
+   {
+    "id": "i2",
+    "file": "src/app.ts",
+    "from": 16,
+    "to": 16,
+    "severity": "minor",
+    "category": "logic",
+    "title": "Registered after body parser",
+    "why": "express.json() errors (malformed JSON) are logged without a request id.",
+    "consequence": "Exactly the failures you want to trace lack an id.",
+    "fix": "Register requestId first."
+   },
+   {
+    "id": "i3",
+    "file": "src/middleware/requestId.ts",
+    "from": 4,
+    "to": 4,
+    "severity": "nit",
+    "category": "style",
+    "title": "Untyped handler params",
+    "why": "Implicit any for req/res/next.",
+    "consequence": "Loses type checking on req.log usage.",
+    "fix": "Type as (req: Request, res: Response, next: NextFunction) and augment Request."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/middleware/requestId.ts",
+    "from": 1,
+    "to": 1,
+    "note": "crypto.randomUUID is built in and sufficient; no need for the uuid package."
+   }
+  ],
+  "verdict": "approve-with-nits"
+ },
+ {
+  "id": "pr-23",
+  "title": "feat(auth): stateless JWT auth middleware for mobile API",
+  "level": "hard",
+  "author": "ai-agent",
+  "description": "Generated by coding agent.\n\nReplaces session lookup with stateless JWT validation for the mobile API to cut a DB round trip. Tokens are validated securely and expiry is enforced.",
+  "context": "Uses `jsonwebtoken`. Tokens are HS256 signed with `JWT_SECRET`. A revocation list exists in Redis (`revoked:<jti>`) and is checked by the current session middleware.",
+  "files": [
+   {
+    "path": "src/auth/jwtMiddleware.ts",
+    "language": "ts",
+    "lines": [
+     {
+      "n": 1,
+      "type": "add",
+      "text": "import jwt from 'jsonwebtoken';"
+     },
+     {
+      "n": 2,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 3,
+      "type": "add",
+      "text": "export function jwtAuth(req, res, next) {"
+     },
+     {
+      "n": 4,
+      "type": "add",
+      "text": "  const header = req.headers.authorization ?? '';"
+     },
+     {
+      "n": 5,
+      "type": "add",
+      "text": "  const token = header.replace('Bearer ', '');"
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": "  const claims = jwt.decode(token) as any;"
+     },
+     {
+      "n": 7,
+      "type": "add",
+      "text": "  if (!claims) return res.status(401).end();"
+     },
+     {
+      "n": 8,
+      "type": "add",
+      "text": "  if (claims.exp < Date.now()) {"
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "    return res.status(401).json({ error: 'expired' });"
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": "  }"
+     },
+     {
+      "n": 11,
+      "type": "add",
+      "text": "  console.log('jwt auth', token);"
+     },
+     {
+      "n": 12,
+      "type": "add",
+      "text": "  req.user = { id: claims.sub, role: claims.role };"
+     },
+     {
+      "n": 13,
+      "type": "add",
+      "text": "  next();"
+     },
+     {
+      "n": 14,
+      "type": "add",
+      "text": "}"
+     },
+     {
+      "n": 15,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 16,
+      "type": "ctx",
+      "text": "export function requireRole(role: string) {"
+     },
+     {
+      "n": 17,
+      "type": "ctx",
+      "text": "  return (req, res, next) => {"
+     },
+     {
+      "n": 18,
+      "type": "ctx",
+      "text": "    if (req.user?.role !== role) return res.status(403).end();"
+     },
+     {
+      "n": 19,
+      "type": "ctx",
+      "text": "    next();"
+     },
+     {
+      "n": 20,
+      "type": "ctx",
+      "text": "  };"
+     },
+     {
+      "n": 21,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 22,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 23,
+      "type": "ctx",
+      "text": "export function optionalJwtAuth(req, res, next) {"
+     },
+     {
+      "n": 24,
+      "type": "ctx",
+      "text": "  if (!req.headers.authorization) return next();"
+     },
+     {
+      "n": 25,
+      "type": "ctx",
+      "text": "  return jwtAuth(req, res, next);"
+     },
+     {
+      "n": 26,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 27,
+      "type": "ctx",
+      "text": "export function currentUserId(req): string | undefined {"
+     },
+     {
+      "n": 28,
+      "type": "ctx",
+      "text": "  return req.user?.id;"
+     },
+     {
+      "n": 29,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 30,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 31,
+      "type": "ctx",
+      "text": "export const AUTH_SCHEME = 'Bearer';"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/auth/jwtMiddleware.ts",
+    "from": 6,
+    "to": 6,
+    "severity": "critical",
+    "category": "security",
+    "title": "jwt.decode does not verify the signature",
+    "why": "decode just base64-parses the payload; anyone can forge a token with role: \"admin\".",
+    "consequence": "Complete authentication bypass on the mobile API.",
+    "fix": "jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) in try/catch."
+   },
+   {
+    "id": "i2",
+    "file": "src/auth/jwtMiddleware.ts",
+    "from": 8,
+    "to": 8,
+    "severity": "major",
+    "category": "ai-assumption",
+    "title": "exp is seconds, Date.now() is milliseconds",
+    "why": "exp (seconds) is always far smaller than Date.now() (ms), so every token is treated as expired.",
+    "consequence": "All mobile users are logged out immediately after deploy.",
+    "fix": "Let jwt.verify enforce exp; if manual, compare to Math.floor(Date.now() / 1000)."
+   },
+   {
+    "id": "i3",
+    "file": "src/auth/jwtMiddleware.ts",
+    "from": 13,
+    "to": 13,
+    "severity": "major",
+    "category": "security",
+    "title": "Revocation list no longer checked",
+    "why": "The existing middleware checks revoked:<jti>; this skips it.",
+    "consequence": "Logged-out or compromised tokens stay valid until expiry.",
+    "fix": "Check Redis for the revoked jti (one cheap lookup) or use short-lived access tokens + refresh."
+   },
+   {
+    "id": "i4",
+    "file": "src/auth/jwtMiddleware.ts",
+    "from": 11,
+    "to": 11,
+    "severity": "major",
+    "category": "security",
+    "title": "Bearer token printed to stdout",
+    "why": "Raw tokens in logs are usable credentials.",
+    "consequence": "Log readers can impersonate users.",
+    "fix": "Remove the log, or log only sub/jti."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/auth/jwtMiddleware.ts",
+    "from": 5,
+    "to": 5,
+    "note": "Crude prefix strip; a regex /^Bearer (.+)$/ is cleaner, but malformed headers still fail once verify is used. Preference."
+   }
+  ],
+  "verdict": "request-changes"
+ },
+ {
+  "id": "pr-24",
+  "title": "Transactions CSV export for finance",
+  "level": "medium",
+  "author": "human",
+  "description": "Finance asked for a CSV of all transactions for a date range. Adds `GET /admin/transactions.csv?from=YYYY-MM-DD&to=YYYY-MM-DD`.",
+  "context": "transactions has ~300M rows; index on created_at. Finance opens the file in Excel. Amounts are bigint cents. Merchant names/descriptions come from merchants.",
+  "files": [
+   {
+    "path": "src/admin/exportTransactions.js",
+    "language": "js",
+    "lines": [
+     {
+      "n": 1,
+      "type": "add",
+      "text": "const { stringify } = require('csv-stringify/sync');"
+     },
+     {
+      "n": 2,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 3,
+      "type": "add",
+      "text": "async function exportTransactions(req, res) {"
+     },
+     {
+      "n": 4,
+      "type": "add",
+      "text": "  const { from, to } = req.query;"
+     },
+     {
+      "n": 5,
+      "type": "add",
+      "text": "  const rows = await db.any("
+     },
+     {
+      "n": 6,
+      "type": "add",
+      "text": "    'SELECT id, created_at, merchant_name, description, amount_cents FROM transactions WHERE created_at BETWEEN $1 AND $2',"
+     },
+     {
+      "n": 7,
+      "type": "add",
+      "text": "    [from, to],"
+     },
+     {
+      "n": 8,
+      "type": "add",
+      "text": "  );"
+     },
+     {
+      "n": 9,
+      "type": "add",
+      "text": "  const records = rows.map((r) => ["
+     },
+     {
+      "n": 10,
+      "type": "add",
+      "text": "    r.id,"
+     },
+     {
+      "n": 11,
+      "type": "add",
+      "text": "    r.created_at.toISOString(),"
+     },
+     {
+      "n": 12,
+      "type": "add",
+      "text": "    r.merchant_name,"
+     },
+     {
+      "n": 13,
+      "type": "add",
+      "text": "    r.description,"
+     },
+     {
+      "n": 14,
+      "type": "add",
+      "text": "    (Number(r.amount_cents) / 100).toFixed(2),"
+     },
+     {
+      "n": 15,
+      "type": "add",
+      "text": "  ]);"
+     },
+     {
+      "n": 16,
+      "type": "add",
+      "text": "  res.type('text/csv').send(stringify(records));"
+     },
+     {
+      "n": 17,
+      "type": "add",
+      "text": "}"
+     },
+     {
+      "n": 18,
+      "type": "add",
+      "text": ""
+     },
+     {
+      "n": 19,
+      "type": "add",
+      "text": "module.exports = { exportTransactions };"
+     },
+     {
+      "n": 20,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 21,
+      "type": "ctx",
+      "text": "// Registered in src/admin/routes.js:"
+     },
+     {
+      "n": 22,
+      "type": "ctx",
+      "text": "// router.get('/admin/transactions.csv', requireAdmin, exportTransactions);"
+     },
+     {
+      "n": 23,
+      "type": "ctx",
+      "text": ""
+     },
+     {
+      "n": 24,
+      "type": "ctx",
+      "text": "function parseDate(s) {"
+     },
+     {
+      "n": 25,
+      "type": "ctx",
+      "text": "  const d = new Date(s);"
+     },
+     {
+      "n": 26,
+      "type": "ctx",
+      "text": "  return Number.isNaN(d.getTime()) ? null : d;"
+     },
+     {
+      "n": 27,
+      "type": "ctx",
+      "text": "}"
+     },
+     {
+      "n": 28,
+      "type": "ctx",
+      "text": "const MAX_RANGE_DAYS = 31;"
+     },
+     {
+      "n": 29,
+      "type": "ctx",
+      "text": "// MAX_RANGE_DAYS is enforced in the UI date picker."
+     },
+     {
+      "n": 30,
+      "type": "ctx",
+      "text": "module.exports.MAX_RANGE_DAYS = MAX_RANGE_DAYS;"
+     }
+    ]
+   }
+  ],
+  "issues": [
+   {
+    "id": "i1",
+    "file": "src/admin/exportTransactions.js",
+    "from": 5,
+    "to": 8,
+    "severity": "critical",
+    "category": "performance",
+    "title": "Unbounded query buffered in memory",
+    "why": "A wide date range is tens of millions of rows loaded into one array, then one giant string.",
+    "consequence": "API pod OOM-kills mid-request and takes other admin traffic with it; long-running query on the primary.",
+    "fix": "Stream with a server-side cursor (pg-query-stream) into the csv-stringify stream API, cap the range, run against a replica."
+   },
+   {
+    "id": "i2",
+    "file": "src/admin/exportTransactions.js",
+    "from": 13,
+    "to": 13,
+    "severity": "major",
+    "category": "security",
+    "title": "CSV/formula injection from merchant-controlled text",
+    "why": "merchant_name/description can start with =, +, -, @ which Excel evaluates as formulas.",
+    "consequence": "A merchant named =HYPERLINK(...) or a DDE payload executes on a finance laptop.",
+    "fix": "Prefix cells starting with = + - @ (or tab/CR) with a single quote."
+   },
+   {
+    "id": "i3",
+    "file": "src/admin/exportTransactions.js",
+    "from": 14,
+    "to": 14,
+    "severity": "minor",
+    "category": "edge-case",
+    "title": "bigint to Number loses precision for huge amounts",
+    "why": "Values above 2^53 cents lose precision, and float division then toFixed can misround.",
+    "consequence": "Rare mismatches vs. the ledger in reconciliations.",
+    "fix": "Format from BigInt: whole = v / 100n, frac = (v % 100n) padded to 2 digits."
+   },
+   {
+    "id": "i4",
+    "file": "src/admin/exportTransactions.js",
+    "from": 4,
+    "to": 6,
+    "severity": "minor",
+    "category": "edge-case",
+    "title": "Unvalidated dates; BETWEEN drops the last day",
+    "why": "No validation of from/to; BETWEEN with date-only \"to\" compares against midnight, excluding that whole day.",
+    "consequence": "Finance silently gets a day short of data, or a 500 on bad input.",
+    "fix": "Validate dates; use created_at >= from AND created_at < to + interval 1 day."
+   }
+  ],
+  "fine": [
+   {
+    "file": "src/admin/exportTransactions.js",
+    "from": 1,
+    "to": 1,
+    "note": "csv-stringify is a solid choice over hand-rolled joins (handles quoting); only the sync variant is the wrong mode here."
+   }
+  ],
+  "verdict": "request-changes"
+ }
+]

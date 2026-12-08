@@ -352,3 +352,40 @@ test("debugging ladder: hints and runs decide what a solve proves", async () => 
   assert.equal(kind("t-hint"), "scaffold", "hints make it assisted, not independent");
   ladder.splice(ladder.findIndex((l) => l.id === "t-solo"), 2);
 });
+
+test("content: PR reviews are well-formed and a perfect review passes each one", async () => {
+  const { prs, loadDebugging, scoreReview } = await import("../src/routes/debugging.js");
+  loadDebugging();
+  assert.ok(prs.length >= 20, `PRs: ${prs.length}`);
+  for (const p of prs) {
+    for (const i of [...p.issues, ...p.fine]) {
+      const f = p.files.find((x) => x.path === i.file);
+      assert.ok(f, `${p.id}: file ${i.file}`);
+      assert.ok(f!.lines.some((l) => l.n >= i.from && l.n <= i.to && l.type !== "del"), `${p.id}: ${i.file}:${i.from}-${i.to} not in diff`);
+    }
+    const perfect = p.issues.map((i) => ({ file: i.file, line: i.from, severity: i.severity, category: i.category, text: "x" }));
+    const r = scoreReview(p, perfect, p.verdict);
+    assert.ok(r.passed, `${p.id}: perfect review should pass (score ${r.score})`);
+  }
+});
+
+test("content: every debugging ladder exercise is broken as shipped and fixed by its solution", async () => {
+  const { ladder, loadDebugging } = await import("../src/routes/debugging.js");
+  const { transform } = await import("sucrase");
+  loadDebugging();
+  assert.equal(ladder.length, 30);
+  for (let lv = 1; lv <= 10; lv++) assert.ok(ladder.some((l) => l.level === lv), `level ${lv}`);
+  const canon = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+  const run = async (files: { code: string }[], tests: { call: string; expected: unknown }[]) => {
+    const code = transform(files.map((f) => f.code).join("\n\n"), { transforms: ["typescript"], disableESTransforms: true }).code;
+    let ok = 0;
+    for (const t of tests) { try { let g = new Function(`${code}\nreturn (${t.call});`)(); if (g && typeof g.then === "function") g = await g; if (canon(g) === canon(t.expected)) ok++; } catch { /* fail */ } }
+    return ok;
+  };
+  for (const l of ladder) {
+    assert.equal(await run(l.fixedFiles, l.tests), l.tests.length, `${l.id} fixed`);
+    // Buggy async code can leave rejections the runner would blame on this test; re-check the buggy side only for sync levels.
+    if (l.level <= 3) assert.ok(await run(l.files, l.tests) < l.tests.length, `${l.id} buggy`);
+  }
+  await new Promise((r) => setTimeout(r, 300));
+});
