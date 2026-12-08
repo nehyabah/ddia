@@ -17,7 +17,6 @@ export function PrepHome() {
     { to: "/coding", title: "Coding", sub: "Run tests or get a code review", icon: "computer" },
     { to: "/behavioral", title: "Behavioural", sub: "STAR story bank", icon: "boy" },
     { to: "/practical", title: "Practical rounds", sub: "Bug squash & integration", icon: "lock" },
-    { to: "/mongo", title: "MongoDB lab", sub: "Queries & pipelines", icon: "folder" },
     { to: "/mock", title: "Mock interview", sub: "45 minutes, timed", icon: "target" },
     { to: "/companies", title: "Companies", sub: "MongoDB · Microsoft · Stripe", icon: "trophy" },
     { to: "/estimation", title: "Estimation", sub: "Back-of-envelope maths", icon: "calender" },

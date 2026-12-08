@@ -18,7 +18,7 @@ export type Readiness = {
 const COLS: { k: keyof Signals; label: string; short: string; help: string }[] = [
   { k: "knowledge", label: "Knowledge", short: "Know", help: "Spaced-repetition strength of the questions and bugs in this area." },
   { k: "accuracy", label: "Accuracy", short: "Acc", help: "Your quiz and bug-fix accuracy over the last 30 days." },
-  { k: "practice", label: "Practice", short: "Prac", help: "Hands-on work: coding, design, MongoDB lab." },
+  { k: "practice", label: "Practice", short: "Prac", help: "Hands-on work: coding and design." },
   { k: "explanation", label: "Explaining", short: "Expl", help: "Best review scores on written answers in this area." },
   { k: "coverage", label: "Coverage", short: "Cov", help: "How much of the area’s material you’ve touched at all." },
 ];

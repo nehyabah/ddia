@@ -142,5 +142,5 @@ export function practicalSkills(kind: string): string[] {
   return kind === "bugsquash" ? ["debug.multifile", "practical.feature"] : ["practical.integration", "practical.idempotency"];
 }
 export const KIND_SKILLS: Record<string, string[]> = {
-  mongo: ["data.query"], estimation: ["design.estimation"], story: ["comm.behavioural"], project: ["comm.deepdive"], probe: ["comm.deepdive", "comm.explain"], why: ["comm.why"],
+  estimation: ["design.estimation"], story: ["comm.behavioural"], project: ["comm.deepdive"], probe: ["comm.deepdive", "comm.explain"], why: ["comm.why"],
 };

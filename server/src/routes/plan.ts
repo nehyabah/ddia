@@ -76,7 +76,6 @@ function todayCounts(u: number) {
     design: one("SELECT COUNT(*) n FROM ai_grades WHERE user_id = ? AND day = ? AND kind = 'design'", day),
     coding: one("SELECT COUNT(*) n FROM coding_progress WHERE user_id = ? AND solved_day = ?", day),
     story: one("SELECT COUNT(*) n FROM ai_grades WHERE user_id = ? AND day = ? AND kind = 'story'", day),
-    mongo: one("SELECT COUNT(*) n FROM mongo_progress WHERE user_id = ? AND solved_day = ?", day),
     mock: one("SELECT COUNT(*) n FROM mock_sessions WHERE user_id = ? AND finished_at >= ?", new Date(day + "T00:00:00").getTime()),
   };
 }

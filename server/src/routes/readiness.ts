@@ -71,7 +71,7 @@ export function computeReadiness(u: number, company?: string) {
     const hasAcc = aq.length > 0;
     const accuracy = !hasAcc ? null : n === 0 ? 0 : ((c + 2) / (n + 4)) * Math.min(1, n / 10 + 0.5);
 
-    // practice: hands-on work is scored in its own areas (coding, design, MongoDB lab)
+    // practice: hands-on work is scored in its own areas (coding, design)
     const practice = null;
 
     // explanation: best review score per item; untried gradable items count against you, softly (cap expectation at 8 items)
@@ -174,23 +174,6 @@ export function computeReadiness(u: number, company?: string) {
       coverage: Math.min(1, (themesOk.size / nThemes) * 0.6 + (links.length / nBeh) * 0.4),
     };
     areas.push(extra("behavioral", "Behavioural & leadership", 0.9, sig, Math.max(0, ...stories.map((s) => s.updated_at), ...sg.map((x) => x.t)), stories.length * 2 + sg.length * 3, { label: "Work on your stories", to: "/behavioral" }, { questions: nBeh }));
-  }
-  if (content.mongo.length) {
-    const m = areas.find((a) => a.id === "mongodb");
-    const rows = db.prepare("SELECT solved, attempts, updated_at FROM mongo_progress WHERE user_id = ?").all(u) as { solved: number; attempts: number; updated_at: number }[];
-    if (m) {
-      const solvedShare = rows.filter((r) => r.solved).length / content.mongo.length;
-      const touchedShare = rows.length / content.mongo.length;
-      const s = m.signals;
-      const sig: Sig = {
-        knowledge: s.knowledge == null ? null : s.knowledge / 100, accuracy: s.accuracy == null ? null : s.accuracy / 100,
-        practice: solvedShare, explanation: s.explanation == null ? null : s.explanation / 100,
-        coverage: ((s.coverage ?? 0) / 100) * 0.5 + touchedShare * 0.5,
-      };
-      const re = extra("mongodb", m.label, m.weight, sig, Math.max(0, ...rows.map((r) => r.updated_at), now - (m.idleDays ?? 9999) * DAY), m.evidence + rows.reduce((a, r) => a + r.attempts, 0),
-        sig.practice! < (sig.knowledge ?? 1) ? { label: "Hands-on queries", to: "/mongo" } : m.action, { ...m.items });
-      Object.assign(m, re);
-    }
   }
 
   // Company focus: weights come from your target companies (averaged), or a specific company when asked.

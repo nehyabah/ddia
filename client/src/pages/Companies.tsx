@@ -5,7 +5,7 @@ import { useLoad, useProfile } from "../state";
 import { Icon, Ring } from "../components/ui";
 import { tone, type Readiness } from "./Readiness";
 
-type CompanySummary = { id: string; name: string; summary: string; counts: { design: number; coding: number; behavioral: number; mongo: number } };
+type CompanySummary = { id: string; name: string; summary: string; counts: { design: number; coding: number; behavioral: number } };
 type CompanyFull = {
   id: string; name: string; summary: string; loop: { round: string; what: string; tips: string[] }[]; values: { name: string; meaning: string }[]; valuesNote?: string;
   weights: Record<string, number>; focusTopics: string[];
@@ -76,7 +76,7 @@ export function CompaniesPage() {
             <div key={c.id} className="panel cocard">
               <div className="cocard-h">
                 <Logo id={c.id} big title={c.name} />
-                <span className="lr-t"><b>{c.name}</b><small>{c.counts.design} designs · {c.counts.coding} coding · {c.counts.behavioral} behavioural{c.counts.mongo ? ` · ${c.counts.mongo} lab` : ""}</small></span>
+                <span className="lr-t"><b>{c.name}</b><small>{c.counts.design} designs · {c.counts.coding} coding · {c.counts.behavioral} behavioural</small></span>
                 {r && <Ring value={r.overall} size={46} stroke={5} color={tone(r.overall)}>{r.overall}</Ring>}
               </div>
               <p className="small muted">{c.summary}</p>
@@ -148,10 +148,9 @@ export function CompanyPage() {
         <div className="list">{c.behavioral.slice(0, 5).map((q) => <Link key={q.id} to={`/behavioral?company=${c.id}`} className="listrow"><span className="lr-t"><b>{q.text}</b>{q.value && <small>{q.value}</small>}</span><Icon name="arrow" /></Link>)}</div>
       </>)}
       {c.id === "mongodb" && (<>
-        <h3 className="section-h">Hands-on</h3>
+        <h3 className="section-h">Study track</h3>
         <div className="list">
-          <Link to="/mongo" className="listrow"><span className="lr-t"><b>MongoDB lab</b><small>Queries, aggregation, indexes</small></span><Icon name="arrow" /></Link>
-          <Link to="/#chapters" className="listrow"><span className="lr-t"><b>MongoDB interview track</b><small>Replication, sharding, storage, transactions</small></span><Icon name="arrow" /></Link>
+          <Link to="/practise?tab=library" className="listrow"><span className="lr-t"><b>MongoDB interview track</b><small>Replication, sharding, storage, transactions</small></span><Icon name="arrow" /></Link>
         </div>
       </>)}
     </>

@@ -12,13 +12,12 @@ process.env.DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ddia-test
 
 const { db, seedContent } = await import("../src/db.js");
 const { levelInfo, schedule, masteryByChapter } = await import("../src/progress.js");
-const { content, loadPrep, sameResult } = await import("../src/routes/prep.js");
+const { content, loadPrep } = await import("../src/routes/prep.js");
 const { chapterLocks } = await import("../src/routes/study.js");
 const { computeReadiness } = await import("../src/routes/readiness.js");
 const { buildPlan } = await import("../src/routes/plan.js");
 const { summary: commit } = await import("../src/routes/accountability.js");
 const { practical, loadPractical } = await import("../src/routes/prep.js");
-const { Aggregator, Query } = await import("mingo");
 
 seedContent(); loadPrep(); loadPractical();
 const newUser = (name: string) => Number(db.prepare("INSERT INTO users (username, pw_hash) VALUES (?, 'x')").run(name).lastInsertRowid);
@@ -110,25 +109,6 @@ test("content: every coding reference solution passes its tests", () => {
   }
 });
 
-test("content: every MongoDB lab solution produces its expected result", () => {
-  const data = content.datasets as Record<string, Record<string, unknown>[]>;
-  const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
-  const opts = { collectionResolver: (n: string) => clone(data[n] ?? []) };
-  for (const e of content.mongo) {
-    if (e.kind === "choice") { assert.ok(e.options![e.answer!], e.id); continue; }
-    const docs = clone(data[e.collection!]);
-    let out: unknown[];
-    if (e.kind === "aggregate") out = new Aggregator(e.solution as never[], opts).run(docs) as unknown[];
-    else {
-      const s = e.solution as { filter?: object; projection?: object | null; sort?: object | null; limit?: number | null };
-      let c = new Query((s.filter ?? {}) as never, opts).find(docs as never[], (s.projection ?? undefined) as never);
-      if (s.sort) c = c.sort(s.sort as never);
-      if (s.limit) c = c.limit(s.limit);
-      out = c.all() as unknown[];
-    }
-    assert.ok(sameResult(out, e.expected!, !!e.orderMatters), e.id);
-  }
-});
 
 test("content: design prompts all have 7 sections with key points", () => {
   assert.ok(content.design.length >= 24);
@@ -329,11 +309,10 @@ test("practise: company packs are opt-in; plan picks skill tasks you can open", 
   const { allItems } = await import("../src/routes/practise.js");
   const u = newUser("packs");
   const has = (pred: (i: { kind: string; title: string }) => boolean) => allItems(u).some(pred);
-  assert.ok(!has((i) => i.kind === "mongo"), "MongoDB lab hidden by default");
   assert.ok(!has((i) => i.kind === "chapter" && /^DB/.test(i.title)), "MongoDB track hidden by default");
   assert.ok(has((i) => i.kind === "coding") && has((i) => i.kind === "chapter"), "core content present");
   db.prepare("UPDATE users SET target_companies = ? WHERE id = ?").run(JSON.stringify(["mongodb"]), u);
-  assert.ok(has((i) => i.kind === "mongo"), "MongoDB pack switched on");
+  assert.ok(has((i) => i.kind === "chapter" && /^DB/.test(i.title)), "MongoDB pack switched on");
   const p = buildPlan(u);
   const skillTasks = p.tasks.filter((t) => t.id.startsWith("skill-"));
   assert.ok(skillTasks.length >= 2, `skill tasks: ${p.tasks.map((t) => t.id).join(",")}`);

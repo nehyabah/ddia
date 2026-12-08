@@ -117,7 +117,6 @@ export function buildReport(u: number, weeksAgo = 0) {
     designSections: dg.n, designAvg: r1(dg.avg),
     codingSolved: safe(() => sum("SELECT COUNT(*) AS v FROM coding_progress WHERE user_id = ? AND solved_day BETWEEN ? AND ?", u, from, to), 0), codeReviews: cg.n,
     practicalSolved: safe(() => sum("SELECT COUNT(*) AS v FROM practical_progress WHERE user_id = ? AND solved_day BETWEEN ? AND ?", u, from, to), 0),
-    mongoSolved: safe(() => sum("SELECT COUNT(*) AS v FROM mongo_progress WHERE user_id = ? AND solved_day BETWEEN ? AND ?", u, from, to), 0),
     storiesReviewed: sg.n, storyAvg: r1(sg.avg), followUps: fg.n, followUpAvg: r1(fg.avg),
     mocks: mocks.n, mockAvg: mocks.avg == null ? null : Math.round(mocks.avg),
   };
@@ -208,7 +207,6 @@ function renderPrepHtml(r: Report) {
     p.designSections ? row("Design sections reviewed", `${p.designSections}${p.designAvg != null ? ` · avg ${p.designAvg}/10` : ""}`) : "",
     p.codingSolved || p.codeReviews ? row("Coding", `${p.codingSolved} solved${p.codeReviews ? ` · ${p.codeReviews} code reviews` : ""}`) : "",
     p.practicalSolved ? row("Practical rounds solved", String(p.practicalSolved)) : "",
-    p.mongoSolved ? row("MongoDB lab solved", String(p.mongoSolved)) : "",
     p.storiesReviewed ? row("Behavioural stories reviewed", `${p.storiesReviewed}${p.storyAvg != null ? ` · avg ${p.storyAvg}/10` : ""}`) : "",
     p.followUps ? row("Interviewer follow-ups", `${p.followUps}${p.followUpAvg != null ? ` · avg ${p.followUpAvg}/10` : ""}`) : "",
     p.mocks ? row("Mock interviews", `${p.mocks}${p.mockAvg != null ? ` · avg ${p.mockAvg}/100` : ""}`) : "",

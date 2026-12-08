@@ -109,8 +109,6 @@ export function ingest(u: number) {
       put(u, { source: `p:${r.item_id}`, skills: practicalSkills(p.kind), kind: r.solved ? (r.attempts <= 3 ? "solo" : "apply") : "apply", item: r.item_id,
         score: r.solved ? 1 : r.best_passed / Math.max(1, p.tests.length), unseen: r.solved === 1 && r.attempts === 1, at: r.updated_at, mode: modeOf("practical", r.item_id) });
     }
-    for (const r of safeAll<{ ex_id: string; attempts: number; solved: number; updated_at: number }>("SELECT ex_id, attempts, solved, updated_at FROM mongo_progress WHERE user_id = ?", u))
-      put(u, { source: `m:${r.ex_id}`, skills: KIND_SKILLS.mongo, kind: r.solved && r.attempts <= 2 ? "solo" : "apply", item: r.ex_id, score: r.solved, unseen: r.solved === 1 && r.attempts === 1, at: r.updated_at });
     for (const r of safeAll<{ drill_id: string; attempts: number; solved: number; updated_at: number }>("SELECT drill_id, attempts, solved, updated_at FROM est_progress WHERE user_id = ?", u))
       put(u, { source: `e:${r.drill_id}`, skills: KIND_SKILLS.estimation, kind: r.solved && r.attempts === 1 ? "solo" : "apply", item: r.drill_id, score: r.solved, unseen: r.solved === 1 && r.attempts === 1, at: r.updated_at });
     // Debugging ladder: solved with no hints in ≤2 runs = independent; hints = assisted; many runs = applied.

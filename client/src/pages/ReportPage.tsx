@@ -59,7 +59,6 @@ export function ReportPage() {
             ["Design sections reviewed", r.prep.designSections, r.prep.designAvg != null ? `avg ${r.prep.designAvg}/10` : ""],
             ["Coding problems solved", r.prep.codingSolved, r.prep.codeReviews ? `${r.prep.codeReviews} code reviews` : ""],
             ["Practical rounds solved", r.prep.practicalSolved, ""],
-            ["MongoDB lab solved", r.prep.mongoSolved, ""],
             ["Behavioural stories reviewed", r.prep.storiesReviewed, r.prep.storyAvg != null ? `avg ${r.prep.storyAvg}/10` : ""],
             ["Interviewer follow-ups", r.prep.followUps, r.prep.followUpAvg != null ? `avg ${r.prep.followUpAvg}/10` : ""],
             ["Mock interviews", r.prep.mocks, r.prep.mockAvg != null ? `avg ${r.prep.mockAvg}/100` : ""],

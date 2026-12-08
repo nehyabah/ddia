@@ -15,7 +15,7 @@ import { chapterLocks } from "./study.js";
    Practise: every exercise, grouped by the skill it trains.
    Quick = short revision you can do on a phone.
    Deep  = real engineering exercises (code, designs, write-ups).
-   Company-specific material (the MongoDB track and lab) only
+   Company-specific material (the MongoDB track) only
    appears when that company pack is switched on.
    ============================================================ */
 
@@ -58,10 +58,6 @@ export function allItems(u: number): Item[] {
   for (const p of content.design) items.push({ kind: "design", id: p.id, title: p.title, to: `/design/${p.id}`, mode: "deep", done: (dsg.get(p.id) ?? 0) >= p.sections.length, level: p.level, skills: designSkills(p.type) });
   const prac = new Map((db.prepare("SELECT item_id, solved FROM practical_progress WHERE user_id = ?").all(u) as { item_id: string; solved: number }[]).map((r) => [r.item_id, r.solved]));
   for (const p of practical) items.push({ kind: "practical", id: p.id, title: p.title, to: `/practical/${p.id}`, mode: "deep", done: !!prac.get(p.id), level: p.level, skills: practicalSkills(p.kind) });
-  if (mongo) {
-    const mx = new Map((db.prepare("SELECT ex_id, solved FROM mongo_progress WHERE user_id = ?").all(u) as { ex_id: string; solved: number }[]).map((r) => [r.ex_id, r.solved]));
-    for (const e of content.mongo) items.push({ kind: "mongo", id: e.id, title: `MongoDB: ${e.title}`, to: `/mongo/${e.id}`, mode: e.kind === "choice" ? "quick" : "deep", done: !!mx.get(e.id), level: e.level, skills: KIND_SKILLS.mongo });
-  }
   const ld = new Map((db.prepare("SELECT item_id, solved FROM ladder_progress WHERE user_id = ?").all(u) as { item_id: string; solved: number }[]).map((r) => [r.item_id, r.solved]));
   const solvedLevels = ladder.filter((l) => ld.get(l.id)).map((l) => l.level);
   const openLevel = Math.max(2, Math.max(0, ...solvedLevels) + 1);

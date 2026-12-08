@@ -115,7 +115,7 @@ export function Setup() {
             return <button type="button" key={c.id} className={`themechip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => setCompanies(on ? companies.filter((x) => x !== c.id) : [...companies, c.id])}>{on ? "✓ " : ""}{c.name}</button>;
           })}
         </div>
-        <p className="small muted mb-0">Adds company-specific prep in the last month. MongoDB also adds its database chapters and query lab.</p>
+        <p className="small muted mb-0">Adds company-specific prep in the last month. MongoDB also adds its database chapters.</p>
       </section>
       <button className="primary w-full" disabled={busy}>{busy ? "Starting…" : "Start week 1"}</button>
     </form>

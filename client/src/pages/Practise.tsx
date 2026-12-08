@@ -10,7 +10,7 @@ import { CheckRow, type Roadmap } from "./Career";
 type It = { kind: string; id: string; title: string; to: string; done: boolean; level?: string };
 type Sk = { id: string; name: string; competency: string; level: number; next: string; quick: It[]; deep: It[]; counts: { quick: number; deep: number; done: number } };
 type Data = { competencies: { id: string; name: string; level: number | null }[]; skills: Sk[] };
-const KIND_LABEL: Record<string, string> = { chapter: "Reading & quiz", estimation: "Estimation", coding: "Coding", design: "Design", practical: "Practical", mongo: "MongoDB", ladder: "Debugging", pr: "Code review", repo: "Repository", verify: "Verify AI code", aispec: "Agent spec", aicompare: "Compare", behavioral: "Behavioural", deepdive: "Deep dive", why: "Why us" };
+const KIND_LABEL: Record<string, string> = { chapter: "Reading & quiz", estimation: "Estimation", coding: "Coding", design: "Design", practical: "Practical", ladder: "Debugging", pr: "Code review", repo: "Repository", verify: "Verify AI code", aispec: "Agent spec", aicompare: "Compare", behavioral: "Behavioural", deepdive: "Deep dive", why: "Why us" };
 const lvlColor = (l: number) => ["var(--surface3)", "#C9D6F5", "#9DB5EE", "#6E92E4", "#3F6FD9", "#2457D6", "#173C9E"][Math.max(0, Math.min(6, l))];
 
 type Tile = { to: string; label: string; pic: string };
@@ -156,7 +156,7 @@ export function InterviewPage() {
         ))}
       </div>
       <h3 className="section-h">Company packs <span className="small muted">optional</span></h3>
-      <Link to="/companies" className="listrow"><span className="lr-t"><b>MongoDB · Microsoft · Stripe</b><small>Loops, values, company-flavoured questions; the MongoDB pack also unlocks its database track and query lab</small></span><Icon name="arrow" /></Link>
+      <Link to="/companies" className="listrow"><span className="lr-t"><b>MongoDB · Microsoft · Stripe</b><small>Loops, values, company-flavoured questions; the MongoDB pack also unlocks its database chapters</small></span><Icon name="arrow" /></Link>
       <Link to="/readiness" className="listrow"><span className="lr-t"><b>Interview readiness (legacy score)</b><small>The older 0–100 score; Progress now tracks real skill levels</small></span><Icon name="arrow" /></Link>
     </>
   );

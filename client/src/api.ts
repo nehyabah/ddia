@@ -133,7 +133,7 @@ export type WeeklyReport = {
   chapters: { label: string; title: string; answered: number; accuracy: number; mastery: number }[];
   needsWork: string[];
   nextSteps: string[];
-  prep?: { designSections: number; designAvg: number | null; codingSolved: number; codeReviews: number; practicalSolved: number; mongoSolved: number;
+  prep?: { designSections: number; designAvg: number | null; codingSolved: number; codeReviews: number; practicalSolved: number;
     storiesReviewed: number; storyAvg: number | null; followUps: number; followUpAvg: number | null; mocks: number; mockAvg: number | null };
   readiness?: { overall: number; band: string; prev: number | null; focus: string[] } | null;
   commitment?: { kept: number; planned: number; targetMinutes: number; keptStreak: number } | null;

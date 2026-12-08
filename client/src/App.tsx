@@ -18,7 +18,6 @@ import { ReportPage } from "./pages/ReportPage";
 import { ReadinessPage } from "./pages/Readiness";
 import { DesignList, DesignPlay } from "./pages/Design";
 import { CodingList, CodingPlay } from "./pages/Coding";
-import { MongoList, MongoPlay } from "./pages/Mongo";
 import { BehavioralPage } from "./pages/Behavioral";
 import { CompaniesPage, CompanyPage } from "./pages/Companies";
 import { MockPage, PrepHome } from "./pages/Prep";
@@ -42,7 +41,7 @@ function Shell() {
   if (!profile) return null;
   const items: NavItem[] = [
     { to: "/", label: "Today", icon: "home", end: true, match: ["/review", "/commitment"], badge: profile.dueCount },
-    { to: "/practise", label: "Practise", icon: "code", match: ["/chapter", "/coding", "/practical", "/estimation", "/mongo", "/prep", "/debug", "/pr", "/repos", "/repo", "/ai"] },
+    { to: "/practise", label: "Practise", icon: "code", match: ["/chapter", "/coding", "/practical", "/estimation", "/prep", "/debug", "/pr", "/repos", "/repo", "/ai"] },
     { to: "/interview", label: "Interview", icon: "brief", match: ["/mock", "/behavioral", "/deepdive", "/design", "/whyus", "/companies", "/applications", "/readiness"] },
     { to: "/progress", label: "Progress", icon: "chart", match: ["/stats", "/report", "/history", "/roadmap"] },
     { to: "/notes", label: "Notes", icon: "notes", desktopOnly: true },
@@ -149,8 +148,6 @@ export function App() {
           <Route path="/design/:id" element={<DesignPlay />} />
           <Route path="/coding" element={<CodingList />} />
           <Route path="/coding/:id" element={<CodingPlay />} />
-          <Route path="/mongo" element={<MongoList />} />
-          <Route path="/mongo/:id" element={<MongoPlay />} />
           <Route path="/behavioral" element={<BehavioralPage />} />
           <Route path="/mock" element={<MockPage />} />
           <Route path="/companies" element={<CompaniesPage />} />

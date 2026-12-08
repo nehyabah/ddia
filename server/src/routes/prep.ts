@@ -41,12 +41,7 @@ CREATE TABLE IF NOT EXISTS story_links (
   best_score INTEGER,
   PRIMARY KEY (user_id, question_id)
 );
-CREATE TABLE IF NOT EXISTS mongo_progress (
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  ex_id TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, solved INTEGER NOT NULL DEFAULT 0,
-  answer TEXT NOT NULL DEFAULT '', solved_day TEXT, updated_at INTEGER NOT NULL,
-  PRIMARY KEY (user_id, ex_id)
-);
+DROP TABLE IF EXISTS mongo_progress; -- the MongoDB lab was removed
 `);
 
 /* ---------- content ---------- */
@@ -60,10 +55,6 @@ export type CodingProblem = {
 };
 export type BehavioralQ = { company?: string; value?: string; id: string; text: string; themes: string[]; level: string; assesses: string; strongSignals: string[]; redFlags: string[]; followUps: string[] };
 export type Behavioral = { themes: { id: string; label: string; description: string }[]; questions: BehavioralQ[]; starGuide: Record<string, string> };
-export type MongoEx = {
-  id: string; title: string; level: string; topic: string; kind: "find" | "aggregate" | "choice"; collection?: string; prompt: string;
-  solution?: unknown; orderMatters?: boolean; expected?: unknown[]; hints?: string[]; explanation: string; options?: string[]; answer?: number;
-};
 
 const C = path.join(ROOT, "server", "content");
 function load<T>(rel: string, fallback: T): T {
@@ -73,15 +64,12 @@ function load<T>(rel: string, fallback: T): T {
 export const content = {
   design: [] as DesignPrompt[], coding: [] as CodingProblem[],
   behavioral: { themes: [], questions: [], starGuide: {} } as Behavioral,
-  mongo: [] as MongoEx[], datasets: {} as Record<string, unknown[]>,
   companies: [] as CompanyProfile[],
 };
 export function loadPrep() {
   content.design = [...load<DesignPrompt[]>("design/prompts.json", []), ...load<DesignPrompt[]>("design/ood.json", []), ...load<DesignPrompt[]>("design/api.json", [])];
   content.coding = [...load<CodingProblem[]>("coding/problems.json", []), ...load<CodingProblem[]>("coding/patterns.json", [])];
   content.behavioral = load("behavioral/questions.json", content.behavioral);
-  content.mongo = load("mongo/exercises.json", []);
-  content.datasets = load("mongo/datasets.json", {});
   // Company modules: server/content/companies/<id>/{profile,design,coding,behavioral}.json
   content.companies = [];
   const cdir = path.join(C, "companies");
@@ -96,7 +84,7 @@ export function loadPrep() {
   }
   const order = ["mongodb", "microsoft", "stripe"];
   content.companies.sort((a, b) => (order.indexOf(a.id) + 99) % 99 - (order.indexOf(b.id) + 99) % 99);
-  console.log(`[prep] design ${content.design.length}, coding ${content.coding.length}, behavioural ${content.behavioral.questions.length}, mongo ${content.mongo.length}, companies ${content.companies.map((c) => c.id).join("/")}`);
+  console.log(`[prep] design ${content.design.length}, coding ${content.coding.length}, behavioural ${content.behavioral.questions.length}, companies ${content.companies.map((c) => c.id).join("/")}`);
 }
 const findOr404 = <T extends { id: string }>(list: T[], id: string, what: string) => {
   const x = list.find((i) => i.id === id);
@@ -296,48 +284,6 @@ prep.put("/behavioral/:qid/link", (req, res) => {
   res.json({ ok: true });
 });
 
-/* ---------- MongoDB hands-on ---------- */
-const clientEx = (e: MongoEx) => ({ id: e.id, title: e.title, level: e.level, topic: e.topic, kind: e.kind, collection: e.collection, prompt: e.prompt, hints: e.hints ?? [], options: e.options, orderMatters: e.orderMatters });
-prep.get("/mongo", (req, res) => {
-  const rows = db.prepare("SELECT ex_id, solved, attempts FROM mongo_progress WHERE user_id = ?").all(req.userId) as { ex_id: string; solved: number; attempts: number }[];
-  res.json(content.mongo.map((e) => { const r = rows.find((x) => x.ex_id === e.id); return { ...clientEx(e), solved: !!r?.solved, attempts: r?.attempts ?? 0 }; }));
-});
-prep.get("/mongo/datasets", (_req, res) => res.json(content.datasets));
-prep.get("/mongo/:id", (req, res) => {
-  const e = findOr404(content.mongo, String(req.params.id), "exercise");
-  const r = db.prepare("SELECT answer, solved, attempts FROM mongo_progress WHERE user_id = ? AND ex_id = ?").get(req.userId, e.id) as { answer: string; solved: number; attempts: number } | undefined;
-  const reveal = !!r?.solved || (r?.attempts ?? 0) >= 3;
-  res.json({ ...clientEx(e), answer: r?.answer ?? "", solved: !!r?.solved, attempts: r?.attempts ?? 0,
-    expectedCount: e.expected?.length ?? null, solution: reveal ? e.solution ?? null : null, explanation: reveal ? e.explanation : null, correct: reveal && e.kind === "choice" ? e.answer : null });
-});
-
-/** Order-insensitive deep equality on result sets (unless the exercise says order matters). */
-const canon = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
-export function sameResult(got: unknown[], want: unknown[], orderMatters: boolean) {
-  if (!Array.isArray(got) || got.length !== want.length) return false;
-  const a = got.map(canon), b = want.map(canon);
-  if (!orderMatters) { a.sort(); b.sort(); }
-  return a.every((x, i) => x === b[i]);
-}
-prep.post("/mongo/:id/check", (req, res) => {
-  const u = req.userId!;
-  const e = findOr404(content.mongo, String(req.params.id), "exercise");
-  const answer = typeof req.body?.answer === "string" ? req.body.answer.slice(0, 8000) : "";
-  let ok: boolean;
-  if (e.kind === "choice") ok = Number(req.body?.choice) === e.answer;
-  else ok = sameResult(req.body?.output as unknown[], e.expected ?? [], !!e.orderMatters);
-  const prior = db.prepare("SELECT attempts, solved FROM mongo_progress WHERE user_id = ? AND ex_id = ?").get(u, e.id) as { attempts: number; solved: number } | undefined;
-  db.prepare(`INSERT INTO mongo_progress (user_id, ex_id, attempts, solved, answer, solved_day, updated_at) VALUES (?, ?, 1, ?, ?, ?, ?)
-    ON CONFLICT(user_id, ex_id) DO UPDATE SET attempts = attempts + 1, solved = MAX(solved, excluded.solved), answer = excluded.answer,
-      solved_day = COALESCE(solved_day, excluded.solved_day), updated_at = excluded.updated_at`)
-    .run(u, e.id, ok ? 1 : 0, answer, ok ? localDay() : null, Date.now());
-  let xp = 0, badges: string[] = [];
-  if (ok && !prior?.solved) { xp = Math.round((XP[e.level] ?? 20) * (prior?.attempts ? 0.6 : 1)); badges = addXP(u, xp, `mongo:${e.id}`); }
-  const attempts = (prior?.attempts ?? 0) + 1;
-  const reveal = ok || attempts >= 3;
-  res.json({ ok, xp, newBadges: nb(badges), attempts, expectedCount: e.expected?.length ?? null,
-    solution: reveal ? e.solution ?? null : null, explanation: reveal ? e.explanation : null, correct: reveal && e.kind === "choice" ? e.answer : null });
-});
 
 /* ---------- companies ---------- */
 {
@@ -346,7 +292,7 @@ prep.post("/mongo/:id/check", (req, res) => {
 }
 prep.get("/companies", (_req, res) => res.json(content.companies.map((c) => ({ id: c.id, name: c.name, summary: c.summary,
   counts: { design: content.design.filter((d) => d.company === c.id).length, coding: content.coding.filter((d) => d.company === c.id).length,
-    behavioral: content.behavioral.questions.filter((d) => d.company === c.id).length, mongo: c.id === "mongodb" ? content.mongo.length : 0 } }))));
+    behavioral: content.behavioral.questions.filter((d) => d.company === c.id).length } }))));
 prep.get("/companies/:id", (req, res) => {
   const c = content.companies.find((x) => x.id === req.params.id);
   if (!c) throw new HttpError(404, "No such company");

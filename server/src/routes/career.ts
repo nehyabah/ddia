@@ -229,7 +229,6 @@ function metrics(u: number) {
     coding: safe(() => one("SELECT COUNT(*) n FROM coding_progress WHERE user_id = ? AND solved = 1")),
     designPrompts: safe(() => one(`SELECT COUNT(*) n FROM (SELECT prompt_id FROM design_progress WHERE user_id = ? GROUP BY prompt_id HAVING SUM(best_score >= 7) >= 5)`)),
     practical: safe(() => one("SELECT COUNT(*) n FROM practical_progress WHERE user_id = ? AND solved = 1")),
-    mongo: safe(() => one("SELECT COUNT(*) n FROM mongo_progress WHERE user_id = ? AND solved = 1")),
     ladder: safe(() => one("SELECT COUNT(*) n FROM ladder_progress WHERE user_id = ? AND solved = 1")),
     prs: safe(() => one("SELECT COUNT(*) n FROM review_progress WHERE user_id = ? AND passed = 1")),
     repos: safe(() => one("SELECT COUNT(*) n FROM repo_progress WHERE user_id = ? AND solved = 1")),
@@ -275,9 +274,8 @@ function months(u: number): Month[] {
   const good = (n: number) => c("Mocks scoring 70+", x.goodMocks, n, "/mock");
   const why = (n: number) => c("'Why us' answers ≥7", x.why, n, "/whyus");
   const apps = (n: number) => c("Applications sent", x.apps, n, "/applications");
-  // MongoDB reading and lab only when that company pack is on.
+  // MongoDB reading only when that company pack is on.
   const mongoCh = (ids: number[]) => (x.mongoPack ? [ch(ids)] : []);
-  const mongoLab = (n: number) => (x.mongoPack ? [c("MongoDB lab solved", x.mongo, n, "/mongo")] : []);
   const w = (n: number, title: string, checks: Check[]): Week => ({ n, title, checks });
 
   return [
@@ -312,10 +310,10 @@ function months(u: number): Month[] {
       w(20, "Interview-ready", [stories(8), deep(8), mocks(4), why(3), apps(3)]),
     ] },
     { n: 6, phase: "Interview mode", title: "Peak & apply", target: 82, focus: ["Company-specific prep", "Mocks twice a week", "Interviews"], weeks: [
-      w(21, "Pick targets", [c("Target companies chosen", x.targets, 1, "/companies"), good(1), coding(45), ...mongoCh([15, 16]), ...mongoLab(5)]),
-      w(22, "Apply", [good(3), coding(50), apps(4), ...mongoCh([15, 16, 17, 18]), ...mongoLab(10)]),
-      w(23, "Sharpen", [good(4), coding(55), design(10), ladder(10), ...mongoLab(15)]),
-      w(24, "Peak", [good(6), coding(60), design(12), apps(6), ...mongoLab(20)]),
+      w(21, "Pick targets", [c("Target companies chosen", x.targets, 1, "/companies"), good(1), coding(45), ...mongoCh([15, 16])]),
+      w(22, "Apply", [good(3), coding(50), apps(4), ...mongoCh([15, 16, 17, 18])]),
+      w(23, "Sharpen", [good(4), coding(55), design(10), ladder(10)]),
+      w(24, "Peak", [good(6), coding(60), design(12), apps(6)]),
     ] },
   ];
 }
@@ -386,7 +384,7 @@ export function nextStep(u: number) {
   const VERB: [string, string][] = [["/chapter", "Study"], ["/coding", "Solve a coding problem"], ["/estimation", "Do an estimation drill"], ["/debug", "Climb the debugging ladder"],
     ["/pr", "Review a pull request"], ["/design", "Practise a design"], ["/practical", "Do a practical round"], ["/repos", "Take on a repository challenge"], ["/ai", "AI-assisted practice"],
     ["/behavioral", "Work on a STAR story"], ["/deepdive", "Write up your project"], ["/mock", "Do a mock interview"], ["/whyus", "Answer 'why us'"], ["/applications", "Send an application"],
-    ["/companies", "Choose target companies"], ["/mongo", "MongoDB query lab"]];
+    ["/companies", "Choose target companies"]];
   const verb = (c: Check) => { const v = VERB.find(([p]) => c.to.startsWith(p))?.[1]; return v === "Study" ? `Study ${c.label.replace(/ at 80%$/, "")}` : v ?? c.label; };
   const pick = (c: Check, sub: string) => ({ kind: "goal", label: verb(c), to: c.to, sub, goal: c });
   const now = open(wk.checks)[0];
