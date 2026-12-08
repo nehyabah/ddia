@@ -70,7 +70,7 @@ export function RepoPlay() {
   useEffect(() => { if (!data || loaded.current !== data.id) return; const t = setTimeout(() => api.put(`/repos/${data.id}/work`, { work: files, writeup }).catch(() => {}), 1200); return () => clearTimeout(t); }, [files, writeup]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!data) return <div className="center">Loading…</div>;
-  const changed = files.filter((f) => f.code !== data.original.find((o) => o.path === f.path)?.code);
+  const changed = files.filter((f) => f.code !== data.original.find((o) => o.path === f.path)?.code || !data.original.some((o) => o.path === f.path));
   const elapsed = data.startedAt ? Math.round((now - data.startedAt) / 60000) : 0;
   const doc = data.docs.find((d) => d.path === open);
   const file = files.find((f) => f.path === open);
@@ -124,6 +124,17 @@ export function RepoPlay() {
               const mod = changed.includes(f);
               return <button key={f.path} className={`ft ${open === f.path ? "on" : ""}`} onClick={() => setOpen(f.path)}><Icon name="code" size={13} />{f.path}{mod && <span className="ft-mod">●</span>}</button>;
             })}
+          </div>
+          <div className="row" style={{ gap: 8, margin: "-4px 0 10px" }}>
+            <button className="ghost" style={{ marginTop: 0 }} onClick={() => {
+              const p = prompt("New file path (e.g. src/coupons.js)")?.trim();
+              if (!p) return;
+              if (files.some((x) => x.path === p) || data.docs.some((d) => d.path === p)) { toast("A file with that path already exists."); return; }
+              // New modules go just before the entry point so everything they define exists when the app wires up.
+              const at = Math.max(0, files.length - 1);
+              setFiles([...files.slice(0, at), { path: p, code: "" }, ...files.slice(at)]); setOpen(p);
+            }}><Icon name="notes" />New file</button>
+            {file && !data.original.some((o) => o.path === file.path) && <button className="ghost" style={{ marginTop: 0 }} onClick={() => { if (confirm(`Delete ${file.path}?`)) { setFiles(files.filter((x) => x.path !== file.path)); setOpen(files[0]?.path ?? ""); } }}>Delete file</button>}
           </div>
           {doc && <section className="panel docview"><div className="steplabel" style={{ marginTop: 0 }}><span>{doc.path}</span></div>{/\.md$/.test(doc.path) ? <Prose text={doc.body} /> : <pre className="code prosecode small-code">{doc.body}</pre>}</section>}
           {file && (<>
