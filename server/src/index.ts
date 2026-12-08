@@ -21,6 +21,7 @@ import { tts } from "./routes/tts.js";
 import { career, loadCareer } from "./routes/career.js";
 import { prof } from "./routes/proficiency.js";
 import { practise } from "./routes/practise.js";
+import { debugging, loadDebugging } from "./routes/debugging.js";
 
 seedContent();
 seedJava();
@@ -29,6 +30,7 @@ startWeeklyEmails();
 loadPrep();
 loadPractical();
 loadCareer();
+loadDebugging();
 startSchedulers();
 
 const app = express();
@@ -40,7 +42,7 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true });
 });
 app.use("/api", auth);
-app.use("/api", requireUser, account, study, insights, java, ai, puzzles, report, readiness, prep, plan, notify, accountability, history, tts, career, prof, practise);
+app.use("/api", requireUser, account, study, insights, java, ai, puzzles, report, readiness, prep, plan, notify, accountability, history, tts, career, prof, practise, debugging);
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });
 });

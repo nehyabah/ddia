@@ -316,3 +316,39 @@ test("practise: company packs are opt-in; plan picks skill tasks you can open", 
   const locks = chapterLocks(u);
   for (const t of p.tasks) { const m = /^\/chapter\/(\d+)/.exec(t.to); assert.ok(!m || !locks.get(Number(m[1]))?.locked, t.to); }
 });
+
+test("PR review scoring: finds, misses, severity judgement and false alarms", async () => {
+  const { scoreReview } = await import("../src/routes/debugging.js");
+  const pr = {
+    id: "t", title: "t", level: "medium", author: "human" as const, description: "", files: [], verdict: "request-changes" as const,
+    issues: [
+      { id: "a", file: "x.ts", from: 10, to: 12, severity: "critical" as const, category: "security", title: "", why: "", consequence: "", fix: "" },
+      { id: "b", file: "x.ts", from: 30, to: 30, severity: "minor" as const, category: "edge-case", title: "", why: "", consequence: "", fix: "" },
+    ],
+    fine: [{ file: "x.ts", from: 50, to: 50, note: "fine" }],
+  };
+  const perfect = scoreReview(pr, [{ file: "x.ts", line: 11, severity: "critical", category: "security", text: "" }, { file: "x.ts", line: 30, severity: "minor", category: "edge-case", text: "" }], "request-changes");
+  assert.ok(perfect.passed && perfect.score >= 0.95);
+  const missedCritical = scoreReview(pr, [{ file: "x.ts", line: 30, severity: "minor", category: "edge-case", text: "" }], "request-changes");
+  assert.equal(missedCritical.passed, false); assert.ok(missedCritical.missedCritical);
+  const underrated = scoreReview(pr, [{ file: "x.ts", line: 11, severity: "nit", category: "style", text: "" }, { file: "x.ts", line: 30, severity: "minor", category: "edge-case", text: "" }], "request-changes");
+  assert.ok(underrated.score < perfect.score, "calling a critical bug a nit loses credit");
+  const noisy = scoreReview(pr, [{ file: "x.ts", line: 11, severity: "critical", category: "security", text: "" }, { file: "x.ts", line: 30, severity: "minor", category: "edge-case", text: "" }, { file: "x.ts", line: 50, severity: "critical", category: "logic", text: "" }], "request-changes");
+  assert.ok(noisy.score < perfect.score && noisy.falseAlarms[0].decoy === "fine", "flagging fine code as critical costs credit");
+});
+
+test("debugging ladder: hints and runs decide what a solve proves", async () => {
+  const { ladder } = await import("../src/routes/debugging.js");
+  const { ingest } = await import("../src/routes/proficiency.js");
+  ladder.push({ id: "t-solo", level: 1, title: "t", difficulty: "easy", ticket: "", evidence: [], files: [], tests: [{ name: "a", call: "1", expected: 1 }], fixedFiles: [], rootCause: "", keyPoints: [], hints: ["h"], skills: [] },
+              { id: "t-hint", level: 1, title: "t", difficulty: "easy", ticket: "", evidence: [], files: [], tests: [{ name: "a", call: "1", expected: 1 }], fixedFiles: [], rootCause: "", keyPoints: [], hints: ["h"], skills: [] });
+  const u = newUser("ladder");
+  const now = Date.now();
+  db.prepare("INSERT INTO ladder_progress (user_id, item_id, runs, hints, best_passed, solved, solved_runs, updated_at) VALUES (?, 't-solo', 1, 0, 1, 1, 1, ?)").run(u, now);
+  db.prepare("INSERT INTO ladder_progress (user_id, item_id, runs, hints, best_passed, solved, solved_runs, updated_at) VALUES (?, 't-hint', 2, 2, 1, 1, 2, ?)").run(u, now);
+  ingest(u);
+  const kind = (item: string) => (db.prepare("SELECT kind FROM evidence WHERE user_id = ? AND item = ? LIMIT 1").get(u, item) as { kind: string }).kind;
+  assert.equal(kind("t-solo"), "solo");
+  assert.equal(kind("t-hint"), "scaffold", "hints make it assisted, not independent");
+  ladder.splice(ladder.findIndex((l) => l.id === "t-solo"), 2);
+});

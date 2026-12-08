@@ -1296,3 +1296,45 @@ h1,h2,h3,h4,b,strong,.hero h2,.node .num,.tile-stat .v,.s2-num,.welcome h1,.mx-s
 .ex-k{font-size:.66rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--accent);background:var(--accentSoft);padding:2px 7px;border-radius:6px;white-space:nowrap}
 .ex-t small{color:var(--muted)}
 .exrow>svg{color:var(--muted)}
+
+/* ===================== debugging ladder ===================== */
+.ladder-lv .section-h{display:flex;align-items:center;gap:8px}
+.lv-n{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--accent);color:var(--onAccent);font-size:.8rem;flex:none}
+.ladder-lv.locked .lv-n{background:var(--surface3);color:var(--muted)}
+.stepper{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 12px}
+.stepper button{display:grid;justify-items:center;gap:2px;border:0;background:var(--surface2);border-radius:12px;padding:8px 2px;font-size:.72rem;font-weight:600;color:var(--muted)}
+.stepper button span{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--surface3);font-size:.72rem}
+.stepper button.on{background:var(--accentSoft);color:var(--accent)}.stepper button.on span{background:var(--accent);color:var(--onAccent)}
+.stepper button.dis{opacity:.45}
+.panel.evidence{padding:0;overflow:hidden}
+.panel.evidence summary{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;list-style:none}
+.panel.evidence summary::-webkit-details-marker{display:none}
+.panel.evidence pre{margin:0 12px 12px}
+.evk{font-size:.64rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:6px;background:var(--surface3);color:var(--muted);flex:none}
+.ek-log,.ek-trace{background:var(--accentSoft);color:var(--accent)}.ek-stacktrace,.ek-test-output{background:var(--redSoft);color:var(--red)}
+.ek-metrics{background:var(--tealSoft);color:var(--teal)}.ek-customer-report{background:var(--amberSoft);color:var(--amber)}
+.hypnote{padding:10px 12px;border-radius:12px;background:var(--accentSoft);margin-bottom:10px}
+
+/* ===================== PR review ===================== */
+.difffile{margin:10px 0;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.df-h{padding:8px 12px;font-family:var(--mono);font-size:.78rem;background:var(--surface2);border-bottom:1px solid var(--line)}
+.code.diff{margin:0;border:0;border-radius:0;padding:4px 0}
+.dl{display:flex;width:100%;min-width:max-content;border:0;background:none;text-align:left;font:inherit;color:inherit;padding:0 12px 0 0;cursor:pointer;border-left:3px solid transparent}
+.dl:disabled{cursor:default}
+.dl .ln{flex:none;width:38px;text-align:right;padding-right:8px;color:var(--muted);opacity:.7;user-select:none}
+.dl .sg{flex:none;width:14px;color:var(--muted)}
+.dl .src{white-space:pre}
+.dl-add{background:color-mix(in srgb,var(--teal) 10%,transparent)}.dl-del{background:color-mix(in srgb,var(--red) 9%,transparent);opacity:.8}
+.dl.has{border-left-color:var(--accent)}
+.dl.hit{border-left-color:var(--teal);background:color-mix(in srgb,var(--teal) 20%,transparent)}
+.dl.miss{border-left-color:var(--red);background:color-mix(in srgb,var(--red) 18%,transparent)}
+.cmt{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 52px;background:var(--surface2);font-family:var(--body);white-space:normal}
+.cmtform{display:grid;gap:6px;padding:10px 12px;background:var(--surface2);font-family:var(--body);white-space:normal}
+.cmtform .field{margin:0}
+.sev{font-size:.62rem;font-weight:600;text-transform:uppercase;padding:2px 6px;border-radius:5px;flex:none}
+.sev-critical{background:var(--red);color:#fff}.sev-major{background:var(--redSoft);color:var(--red)}.sev-minor{background:var(--amberSoft);color:var(--amber)}.sev-nit{background:var(--surface3);color:var(--muted)}
+.prresult.ok{border-color:color-mix(in srgb,var(--teal) 40%,transparent)}.prresult.bad{border-color:color-mix(in srgb,var(--red) 35%,transparent)}
+.issue{padding:10px 0;border-top:1px solid var(--glass-line)}
+.is-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.issue.missed b{color:var(--red)}
+.issue p{margin:4px 0 0}

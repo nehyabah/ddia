@@ -4,6 +4,7 @@ import { HttpError } from "../http.js";
 import { localDay } from "../progress.js";
 import { CHAPTER_SKILLS, COMPETENCIES, KIND_SKILLS, SKILL, SKILLS, codingSkills, designSkills, javaSkills, practicalSkills, puzzleSkills, type CompetencyId } from "../skills.js";
 import { content, practical } from "./prep.js";
+import { ladder, ladderSkills, prSkills, prs } from "./debugging.js";
 
 /* ============================================================
    Evidence ledger + competency proficiency (levels 0-6).
@@ -118,6 +119,24 @@ export function ingest(u: number) {
       "SELECT pp.puzzle_id, p.track, p.topic, pp.solved_day, pp.revealed FROM puzzle_progress pp JOIN puzzles p ON p.id = pp.puzzle_id WHERE pp.user_id = ? AND pp.solved = 1", u))
       put(u, { source: `z:${r.puzzle_id}`, skills: puzzleSkills(r.track, r.topic), kind: r.revealed ? "recall" : "scaffold", item: r.puzzle_id, score: r.revealed ? 0.5 : 1,
         at: r.solved_day ? new Date(r.solved_day + "T12:00:00").getTime() : Date.now() });
+    // Debugging ladder: solved with no hints in ≤2 runs = independent; hints = assisted; many runs = applied.
+    for (const r of safeAll<{ item_id: string; runs: number; hints: number; best_passed: number; solved: number; solved_runs: number | null; updated_at: number }>(
+      "SELECT item_id, runs, hints, best_passed, solved, solved_runs, updated_at FROM ladder_progress WHERE user_id = ? AND runs > 0", u)) {
+      const l = ladder.find((x) => x.id === r.item_id);
+      if (!l) continue;
+      const kind: Kind = r.solved ? (r.hints === 0 && (r.solved_runs ?? 99) <= 2 ? "solo" : r.hints > 0 ? "scaffold" : "apply") : "apply";
+      put(u, { source: `l:${r.item_id}`, skills: ladderSkills(l), kind, item: r.item_id, score: r.solved ? 1 : r.best_passed / Math.max(1, l.tests.length),
+        unseen: !!r.solved && r.hints === 0 && r.solved_runs === 1, at: r.updated_at });
+    }
+    // PR reviews: deterministic score; passing on the first attempt counts as independent.
+    for (const r of safeAll<{ pr_id: string; attempts: number; best_score: number; passed: number; first_score: number | null; updated_at: number }>(
+      "SELECT pr_id, attempts, best_score, passed, first_score, updated_at FROM review_progress WHERE user_id = ? AND attempts > 0", u)) {
+      const p = prs.find((x) => x.id === r.pr_id);
+      if (!p) continue;
+      const firstPass = (r.first_score ?? 0) >= 0.7 && r.passed === 1 && r.attempts >= 1;
+      put(u, { source: `r:${r.pr_id}`, skills: prSkills(p), kind: r.passed ? (firstPass ? "solo" : "apply") : "apply", item: r.pr_id,
+        score: r.passed ? 1 : r.best_score, unseen: firstPass, at: r.updated_at });
+    }
     db.exec("COMMIT");
   } catch (e) { db.exec("ROLLBACK"); throw e; }
 }
@@ -130,6 +149,7 @@ function gradeSkills(kind: string, ref: string): string[] {
   if (kind === "design") { const p = content.design.find((x) => x.id === ref.split(":")[0]); return designSkills(p?.type); }
   if (kind === "coding") { const p = content.coding.find((x) => x.id === ref); return p ? codingSkills(p as never) : []; }
   if (kind === "followup") { const i = ref.indexOf(":"); return gradeSkills(ref.slice(0, i), ref.slice(i + 1)); }
+  if (kind === "ladder") { const l = ladder.find((x) => x.id === ref); return l ? ladderSkills(l) : []; }
   return KIND_SKILLS[kind] ?? [];
 }
 
@@ -224,6 +244,8 @@ function skillsWithContent() {
   practical.forEach((p) => practicalSkills(p.kind).forEach((x) => s.add(x)));
   Object.values(KIND_SKILLS).flat().forEach((x) => s.add(x));
   s.add("comm.explain");
+  ladder.forEach((l) => ladderSkills(l).forEach((x) => s.add(x)));
+  prs.forEach((p) => prSkills(p).forEach((x) => s.add(x)));
   contentCache = s;
   return s;
 }
