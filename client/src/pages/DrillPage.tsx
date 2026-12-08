@@ -56,12 +56,12 @@ export function DrillPage() {
         <textarea className="field" rows={7} placeholder="Your answer…" value={answer} onChange={(e) => setAnswer(e.target.value)} disabled={!!graded} />
         {d.lastAnswer && !revealed && (
           <details className="reveal"><summary>Your previous answer{d.lastRatio != null ? ` (${Math.round(d.lastRatio * 100)}%)` : ""}</summary>
-            <p className="small" style={{ whiteSpace: "pre-wrap" }}>{d.lastAnswer}</p>
+            <p className="small pre-wrap">{d.lastAnswer}</p>
           </details>
         )}
         <GradeBox kind="drill" id={d.id} answer={answer} onAnswer={setAnswer} hideInput
           onGraded={(g) => setGate((x) => ({ passScore: x?.passScore ?? 7, best: Math.max(x?.best ?? 0, g.score), passed: Math.max(x?.best ?? 0, g.score) >= (x?.passScore ?? 7) }))} />
-        {gate && !gate.passed && <p className="small muted" style={{ marginTop: 8 }}><Icon name="lock" size={13} /> Score {gate.passScore}/10 on the review to unlock the next prompt{gate.best != null ? ` (best so far: ${gate.best}/10)` : ""}.</p>}
+        {gate && !gate.passed && <p className="small muted mt-8"><Icon name="lock" size={13} /> Score {gate.passScore}/10 on the review to unlock the next prompt{gate.best != null ? ` (best so far: ${gate.best}/10)` : ""}.</p>}
         {!revealed ? (
           <button className="ghost" onClick={() => setRevealed(true)}>Self-check key points</button>
         ) : (
@@ -82,7 +82,7 @@ export function DrillPage() {
               <div className="row"><button className="primary" onClick={grade}>Score my answer</button></div>
             ) : (
               <>
-                <p style={{ marginTop: 12 }}>
+                <p className="mt-12">
                   <b>{graded.covered}/{graded.total} points.</b>{" "}
                   {graded.ratio >= 0.8 ? "Interview‑ready." : graded.ratio >= 0.5 ? "Close. Rehearse the missing points." : "Revisit the cards for this topic, then try again."}
                 </p>

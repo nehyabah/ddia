@@ -80,9 +80,9 @@ export function CompaniesPage() {
                 {r && <Ring value={r.overall} size={46} stroke={5} color={tone(r.overall)}>{r.overall}</Ring>}
               </div>
               <p className="small muted">{c.summary}</p>
-              <div className="row" style={{ gap: 8 }}>
-                <Link to={`/companies/${c.id}`} className="primary" style={{ marginTop: 0 }}>Open {c.name}</Link>
-                <button className={`ghost ${on ? "on" : ""}`} style={{ marginTop: 0 }} onClick={() => toggle(c.id)}>{on ? <><Icon name="check" />Target</> : "Set as target"}</button>
+              <div className="row gap-8">
+                <Link to={`/companies/${c.id}`} className="primary mt-0">Open {c.name}</Link>
+                <button className={`ghost ${on ? "on" : ""} mt-0`} onClick={() => toggle(c.id)}>{on ? <><Icon name="check" />Target</> : "Set as target"}</button>
               </div>
             </div>
           );

@@ -69,7 +69,7 @@ export function ReadinessPage() {
             Confidence: <b>{data.confidence}</b> ({data.confidence === "low" ? "do more work to firm this up" : data.confidence === "medium" ? "a fair picture" : "plenty of evidence"}).
             {data.capped && <> Held at {data.overall} because a core area is far behind; without that it would be {data.uncapped}.</>}
           </p>
-          {data.strongest.length > 0 && data.overall > 0 && <p className="small" style={{ margin: "6px 0 0" }}><b>Strongest:</b> {data.strongest.join(", ")}</p>}
+          {data.strongest.length > 0 && data.overall > 0 && <p className="small mt-6 mx-0 mb-0"><b>Strongest:</b> {data.strongest.join(", ")}</p>}
         </div>
       </section>
 
@@ -83,7 +83,7 @@ export function ReadinessPage() {
           ))}
         </div>
       )}
-      {(!data.targets || data.targets.length === 0) && <Link to="/companies" className="listrow" style={{ marginBottom: 12 }}><span className="lr-t"><b>Choose your target companies</b><small>Weights the score by what MongoDB, Microsoft or Stripe emphasise</small></span><Icon name="arrow" /></Link>}
+      {(!data.targets || data.targets.length === 0) && <Link to="/companies" className="listrow mb-12"><span className="lr-t"><b>Choose your target companies</b><small>Weights the score by what MongoDB, Microsoft or Stripe emphasise</small></span><Icon name="arrow" /></Link>}
       <Trend />
 
       <h3 className="section-h">Focus next</h3>
@@ -150,7 +150,7 @@ function Trend() {
   const first = data[0].overall, last = data[data.length - 1].overall;
   return (
     <section className="panel trendbox">
-      <div className="steplabel" style={{ marginTop: 0 }}><span>Trend · {data.length} days</span><span className="n">{last - first >= 0 ? "+" : ""}{last - first} points</span></div>
+      <div className="steplabel mt-0"><span>Trend · {data.length} days</span><span className="n">{last - first >= 0 ? "+" : ""}{last - first} points</span></div>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="trend-svg" role="img" aria-label={`Readiness from ${first} to ${last}`}>
         {[25, 50, 75].map((g) => <line key={g} x1={0} x2={W} y1={ys(g)} y2={ys(g)} className="grid" />)}
         <path d={d} className="line" />

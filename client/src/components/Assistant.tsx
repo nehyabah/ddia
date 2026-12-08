@@ -37,7 +37,7 @@ export function Assistant({ kind, id, files }: { kind: "repo" | "ladder" | "codi
   return (
     <section className={`panel assistant ${open ? "open" : ""}`}>
       <button className="as-h" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <img src="/art/orb.webp" alt="" className="coach-orb" />
+        <span className="coach-orb"><Icon name="sparkle" /></span>
         <span className="lr-t"><b>AI assistant{st.aiMode ? " · in use" : ""}</b><small>{st.aiMode ? "This attempt is AI-assisted and scored separately" : "Optional. Using it makes this attempt AI-assisted"}</small></span>
         <Icon name="arrow" size={14} />
       </button>
@@ -48,7 +48,7 @@ export function Assistant({ kind, id, files }: { kind: "repo" | "ladder" | "codi
             {st.messages.map((m, i) => (
               <div key={i} className={`as-m ${m.role}`}>
                 <span className="fu-who">{m.role === "user" ? `You${m.context.length ? ` · attached ${m.context.join(", ")}` : ""}` : "Assistant"}</span>
-                {m.role === "assistant" ? <Prose text={m.content} /> : <span style={{ whiteSpace: "pre-wrap" }}>{m.content}</span>}
+                {m.role === "assistant" ? <Prose text={m.content} /> : <span className="pre-wrap">{m.content}</span>}
               </div>
             ))}
             {busy && <Thinking compact phases={["Reading your context", "Thinking", "Writing"]} />}
@@ -60,7 +60,7 @@ export function Assistant({ kind, id, files }: { kind: "repo" | "ladder" | "codi
             </div>
           )}
           <textarea className="field" rows={3} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Goal, constraints, what you want back…" disabled={busy} />
-          <div className="row" style={{ gap: 8, alignItems: "center" }}>
+          <div className="row gap-8 items-center">
             <button className="primary" style={{ marginTop: 0 }} disabled={busy || msg.trim().length < 3} onClick={send}>Send</button>
             <span className="small muted">{st.used}/{st.limit} today</span>
           </div>
@@ -68,7 +68,7 @@ export function Assistant({ kind, id, files }: { kind: "repo" | "ladder" | "codi
           {st.aiMode && (
             <div className="as-review">
               <div className="steplabel"><span>Review my AI use</span></div>
-              <p className="small muted" style={{ marginTop: 0 }}>Your transcript is reviewed for instruction quality, context, verification and ownership. Explain how you checked what it gave you.</p>
+              <p className="small muted mt-0">Your transcript is reviewed for instruction quality, context, verification and ownership. Explain how you checked what it gave you.</p>
               <textarea className="field" rows={3} value={reflect} onChange={(e) => setReflect(e.target.value)} placeholder="What did you verify, what did you reject or change, and why?" />
               <GradeBox kind={"aiuse" as never} id={`${kind}:${id}`} answer={reflect} onAnswer={setReflect} hideInput title="AI-use review" />
             </div>

@@ -54,7 +54,7 @@ export function SearchPage() {
         <div className="list">{res.terms.map((t) => (
           <div key={t.id} className="item">
             <div className="meta"><Link className="chip" to={`/chapter/${t.chapterId}`}>{t.chapterLabel}</Link></div>
-            <h4 style={{ marginTop: 6 }}>{highlight(t.term, needle)}</h4><span className="small muted">{highlight(t.meaning, needle)}</span>
+            <h4 className="mt-6">{highlight(t.term, needle)}</h4><span className="small muted">{highlight(t.meaning, needle)}</span>
           </div>))}
         </div></>)}
       {res && res.cards.length > 0 && (<>
@@ -62,7 +62,7 @@ export function SearchPage() {
         <div className="list">{res.cards.map((k) => (
           <div key={k.id} className="item">
             <div className="meta"><Link className="chip" to={`/chapter/${k.chapterId}`}>{k.chapterLabel}</Link><Link className="small" to={`/chapter/${k.chapterId}/learn?i=${k.idx}`}>open card →</Link></div>
-            <h4 style={{ marginTop: 6 }}>{highlight(k.title, needle)}</h4>
+            <h4 className="mt-6">{highlight(k.title, needle)}</h4>
             <ul>{k.bullets.filter((b) => b.toLowerCase().includes(needle.toLowerCase())).slice(0, 3).map((b, i) => <li key={i}>{highlight(b, needle)}</li>)}</ul>
           </div>))}
         </div></>)}
@@ -71,8 +71,8 @@ export function SearchPage() {
         <div className="list">{res.questions.map((x) => (
           <div key={x.id} className="item">
             <div className="meta"><Link className="chip" to={`/chapter/${x.chapterId}`}>{x.chapterLabel}</Link></div>
-            <h4 style={{ marginTop: 6 }}>{highlight(x.prompt, needle)}</h4>
-            <details className="reveal"><summary>Show answer</summary><p style={{ margin: "6px 0 0" }}><b>{x.answer}</b></p><p className="small muted" style={{ margin: "4px 0 0" }}>{highlight(x.explanation, needle)}</p></details>
+            <h4 className="mt-6">{highlight(x.prompt, needle)}</h4>
+            <details className="reveal"><summary>Show answer</summary><p className="mt-6 mx-0 mb-0"><b>{x.answer}</b></p><p className="small muted" style={{ margin: "4px 0 0" }}>{highlight(x.explanation, needle)}</p></details>
           </div>))}
         </div></>)}
     </>

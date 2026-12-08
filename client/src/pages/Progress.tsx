@@ -88,7 +88,7 @@ export function ProgressPage() {
             <span className="mr-v">{c.independent == null ? "–" : c.independent.toFixed(1)}</span>
           </div>
         ))}
-        {data.aiEvidence === 0 && <p className="small muted" style={{ marginBottom: 0 }}>No AI-assisted evidence yet. AI-assisted mode (using a coding assistant inside the app, with your prompts and verification assessed) arrives in a later phase, and it will be scored separately.</p>}
+        {data.aiEvidence === 0 && <p className="small muted mb-0">No AI-assisted evidence yet. AI-assisted mode (using a coding assistant inside the app, with your prompts and verification assessed) arrives in a later phase, and it will be scored separately.</p>}
       </section>
 
       <h3 className="section-h">What’s blocking the next level</h3>
@@ -125,9 +125,9 @@ export function ProgressPage() {
 
       <h3 className="section-h">Retention</h3>
       <section className="panel">
-        {forgetting.length === 0 ? <p className="small muted" style={{ margin: 0 }}>Nothing slipping yet. Skills lose a level after 45 days without fresh proof, and each one is scheduled for reassessment.</p> : (
+        {forgetting.length === 0 ? <p className="small muted m-0">Nothing slipping yet. Skills lose a level after 45 days without fresh proof, and each one is scheduled for reassessment.</p> : (
           <>
-            <p className="small muted" style={{ marginTop: 0 }}>Slipping or due for a check:</p>
+            <p className="small muted mt-0">Slipping or due for a check:</p>
             {forgetting.slice(0, 8).map((s) => <button key={s.id} className="pw-row asbtn" onClick={() => setOpen(s.id)}><span>{s.name}</span><b>{s.independent.level < s.independent.peak ? `level ${s.independent.peak} → ${s.independent.level}` : "reassess due"}</b></button>)}
           </>
         )}
@@ -150,7 +150,7 @@ export function ProgressPage() {
 
       <h3 className="section-h">Interview performance</h3>
       <section className="panel">
-        {data.interviews.length === 0 ? <p className="small muted" style={{ margin: 0 }}>No mock interviews yet. <Link to="/mock">Take one</Link> to start a trend.</p> : <Spark points={data.interviews.map((i) => i.score)} max={100} labels={data.interviews.map((i) => i.day)} />}
+        {data.interviews.length === 0 ? <p className="small muted m-0">No mock interviews yet. <Link to="/mock">Take one</Link> to start a trend.</p> : <Spark points={data.interviews.map((i) => i.score)} max={100} labels={data.interviews.map((i) => i.day)} />}
       </section>
 
       <div className="morelinks" style={{ marginTop: 18 }}>
@@ -162,11 +162,11 @@ export function ProgressPage() {
       <h3 className="section-h">Readiness forecast</h3>
       <section className="panel">
         {!data.forecast.ready ? (
-          <p className="small muted" style={{ margin: 0 }}>Not enough history to forecast honestly. {data.forecast.reason}</p>
+          <p className="small muted m-0">Not enough history to forecast honestly. {data.forecast.reason}</p>
         ) : (
           <>
             <p style={{ margin: "0 0 6px" }}>By <b>{new Date(data.forecast.endDay + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "long" })}</b>: average level about <b>{data.forecast.projected}</b>, likely between {data.forecast.low} and {data.forecast.high}.</p>
-            <p className="small muted" style={{ margin: 0 }}>Trend: {data.forecast.perWeek! >= 0 ? "+" : ""}{data.forecast.perWeek} levels/week. {data.forecast.note}</p>
+            <p className="small muted m-0">Trend: {data.forecast.perWeek! >= 0 ? "+" : ""}{data.forecast.perWeek} levels/week. {data.forecast.note}</p>
           </>
         )}
         {data.forecast.history.length > 1 && <Spark points={data.forecast.history.map((h) => h.avg)} max={6} labels={data.forecast.history.map((h) => h.day)} />}
@@ -183,9 +183,9 @@ function SkillDetail({ s, levels, onClose }: { s: SkillP; levels: string[]; onCl
       <div className="sd-h"><b>{s.name}</b><button className="linkbtn" onClick={onClose}>Close</button></div>
       <div className="sd-levels">{levels.map((l, n) => <span key={n} className={n <= i.level ? "on" : n <= i.peak ? "lost" : ""} title={l}>{n}</span>)}</div>
       <p className="small" style={{ margin: "8px 0 4px" }}><b>Level {i.level}: {levels[i.level]}</b>{i.peak > i.level ? ` (was ${i.peak}, fading)` : ""}</p>
-      <p className="small muted" style={{ margin: 0 }}>Why: {i.why}. Evidence: {i.evidence} · confidence {i.confidence}{i.recallAccuracy != null ? ` · recall ${i.recallAccuracy}%` : ""}{i.lastAt ? ` · last ${fmtDay(i.lastAt)}` : ""}.</p>
-      <div className="coach-tip" style={{ marginTop: 10 }}><b>Next level</b><span>{i.next}</span></div>
-      {s.prereqs.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>Builds on: {s.prereqs.join(", ")}</p>}
+      <p className="small muted m-0">Why: {i.why}. Evidence: {i.evidence} · confidence {i.confidence}{i.recallAccuracy != null ? ` · recall ${i.recallAccuracy}%` : ""}{i.lastAt ? ` · last ${fmtDay(i.lastAt)}` : ""}.</p>
+      <div className="coach-tip mt-10"><b>Next level</b><span>{i.next}</span></div>
+      {s.prereqs.length > 0 && <p className="small muted mb-0">Builds on: {s.prereqs.join(", ")}</p>}
     </div>
   );
 }
@@ -203,9 +203,9 @@ function AllocForm({ rows, onDone }: { rows: { id: string; target: number }[]; o
       {rows.map((r) => (
         <label key={r.id}><span>{SHORT[r.id]}</span><input className="field" type="number" min={0} max={100} value={v[r.id]} onChange={(e) => setV({ ...v, [r.id]: Number(e.target.value) })} /></label>
       ))}
-      <div className="row" style={{ gap: 8, alignItems: "center" }}>
-        <button className="primary" style={{ marginTop: 6 }} disabled={sum !== 100}>Save</button>
-        <button type="button" className="ghost" style={{ marginTop: 6 }} onClick={() => onDone(null)}>Cancel</button>
+      <div className="row gap-8 items-center">
+        <button className="primary mt-6" disabled={sum !== 100}>Save</button>
+        <button type="button" className="ghost mt-6" onClick={() => onDone(null)}>Cancel</button>
         <span className={`small ${sum === 100 ? "muted" : "err"}`}>Total {sum}%{sum !== 100 ? " (must be 100)" : ""}</span>
       </div>
     </form>

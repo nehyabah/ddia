@@ -67,13 +67,13 @@ export function HistoryPage() {
                 )}
                 {it.tip && <div className="coach-tip"><b>Next time</b><span>{it.tip}</span></div>}
                 {it.model && <details className="coach-model"><summary>Model answer</summary><p>{it.model}</p></details>}
-                {it.to && <Link to={it.to} className="ghost" style={{ marginTop: 12 }}>Practise it again<Icon name="arrow" /></Link>}
+                {it.to && <Link to={it.to} className="ghost mt-12">Practise it again<Icon name="arrow" /></Link>}
               </div>
             )}
           </div>
         ))}
       </div>
-      {page?.next && <button className="ghost" style={{ width: "100%" }} disabled={busy} onClick={() => load(page.next!)}>{busy ? "Loading…" : "Load more"}</button>}
+      {page?.next && <button className="ghost w-full" disabled={busy} onClick={() => load(page.next!)}>{busy ? "Loading…" : "Load more"}</button>}
     </>
   );
 }

@@ -14,7 +14,7 @@ export function NotesPage() {
     <>
       <h2>Notes & starred cards</h2>
       <p className="lede">Everything you've starred or annotated while reading cards, in book order. A good last‑minute revision sheet.</p>
-      <div className="row" style={{ marginBottom: 16 }}>
+      <div className="row mb-16">
         {(["all", "starred", "notes"] as const).map((f) => (
           <button key={f} className={`iconbtn ${filter === f ? "on" : ""}`} onClick={() => setFilter(f)}>
             {f === "all" ? `All (${data.length})` : f === "starred" ? `★ Starred (${data.filter((n) => n.starred).length})` : `✎ With notes (${data.filter((n) => n.note).length})`}
@@ -33,7 +33,7 @@ export function NotesPage() {
                 {n.starred && <span>★</span>}
                 <Link to={`/chapter/${n.chapterId}/learn?i=${n.cardId % 1000}`} className="small">open card →</Link>
               </div>
-              <h4 style={{ marginTop: 6 }}>{n.title}</h4>
+              <h4 className="mt-6">{n.title}</h4>
               {n.note && <div className="note">{n.note}</div>}
               <details className="reveal"><summary>Card contents</summary><ul>{n.bullets.map((b, i) => <li key={i}>{b}</li>)}</ul></details>
             </div>

@@ -13,13 +13,13 @@ type Data = { competencies: { id: string; name: string; level: number | null }[]
 const KIND_LABEL: Record<string, string> = { chapter: "Reading & quiz", estimation: "Estimation", coding: "Coding", design: "Design", practical: "Practical", mongo: "MongoDB", ladder: "Debugging", pr: "Code review", repo: "Repository", verify: "Verify AI code", aispec: "Agent spec", aicompare: "Compare", behavioral: "Behavioural", deepdive: "Deep dive", why: "Why us" };
 const lvlColor = (l: number) => ["var(--surface3)", "#C9D6F5", "#9DB5EE", "#6E92E4", "#3F6FD9", "#2457D6", "#173C9E"][Math.max(0, Math.min(6, l))];
 
-type Tile = { to: string; label: string; pic: string; img?: string };
+type Tile = { to: string; label: string; pic: string };
 const GROUPS: { name: string; tiles: Tile[] }[] = [
   { name: "Foundations", tiles: [{ to: "/chapter", label: "Reading", pic: "file-text" }, { to: "/estimation", label: "Estimation", pic: "calender" }] },
   { name: "Coding", tiles: [{ to: "/coding", label: "Coding", pic: "computer" }, { to: "/debug", label: "Debugging", pic: "fire" }] },
   { name: "Systems", tiles: [{ to: "/design", label: "Design", pic: "chart" }, { to: "/practical", label: "Practical", pic: "lock" }] },
   { name: "Real-world", tiles: [{ to: "/repos", label: "Repositories", pic: "folder" }, { to: "/pr", label: "Code review", pic: "copy" }] },
-  { name: "AI", tiles: [{ to: "/ai", label: "AI-assisted", pic: "orb", img: "/art/orb.webp" }] },
+  { name: "AI", tiles: [{ to: "/ai", label: "AI-assisted", pic: "orb" }] },
 ];
 const sameTrack = (tile: string, goal: string) => (tile === "/chapter" ? goal.startsWith("/chapter") : goal === tile);
 
@@ -48,7 +48,7 @@ function MonthFocus() {
               const to = t.to === "/chapter" ? "/practise?tab=library" : t.to;
               return (
                 <Link key={t.to} to={to} className={`qg ${now ? "now" : ""}`} onClick={t.to === "/chapter" ? (e) => { e.preventDefault(); window.dispatchEvent(new Event("ddia:library")); } : undefined}>
-                  <span className="pt-ic">{t.img ? <img src={t.img} alt="" style={{ width: "100%" }} /> : <Pic name={t.pic} plain />}</span>
+                  <span className="pt-ic"><Pic name={t.pic} /></span>
                   <b>{t.label}</b>
                   {n && <small className={`qg-tag ${now ? "now" : ""}`}>{now ? "This month" : `Month ${n}`}</small>}
                 </Link>
@@ -118,7 +118,7 @@ export function PractisePage() {
                                   {it.done ? <span className="donemark"><Icon name="check" size={12} /></span> : <Icon name="arrow" size={14} />}
                                 </Link>
                               ))}
-                              {s.counts[mode] > items.length && <p className="small muted" style={{ margin: "6px 0 0" }}>Showing {items.length} of {s.counts[mode]}, unfinished first.</p>}
+                              {s.counts[mode] > items.length && <p className="small muted mt-6 mx-0 mb-0">Showing {items.length} of {s.counts[mode]}, unfinished first.</p>}
                             </div>
                           )}
                         </div>

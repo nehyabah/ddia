@@ -38,7 +38,7 @@ export function PrepHome() {
           </Link>
         ))}
       </div>
-      <Link to="/readiness" className="listrow" style={{ marginTop: 12 }}><span className="lr-t"><b>Interview readiness</b><small>Your score by area and by company</small></span><Icon name="arrow" /></Link>
+      <Link to="/readiness" className="listrow mt-12"><span className="lr-t"><b>Interview readiness</b><small>Your score by area and by company</small></span><Icon name="arrow" /></Link>
     </>
   );
 }
@@ -105,7 +105,7 @@ export function MockPage() {
       <p className="lede">Four questions, timed like the real thing: a concept, a distributed-systems explanation, a design section and a behavioural question. Each answer is reviewed; you get one scorecard at the end.</p>
       <section className="panel">
         <ul className="tidy small"><li>About 45 minutes. The clock keeps running if you leave.</li><li>Answer out loud first, then type the key points.</li><li>Don’t look anything up. That’s the point.</li></ul>
-        <button className="primary" style={{ width: "100%" }} onClick={start}>Start mock interview</button>
+        <button className="primary w-full" onClick={start}>Start mock interview</button>
       </section>
       {overview.history.length > 0 && (<>
         <h3 className="section-h">Past mocks</h3>
@@ -128,7 +128,7 @@ export function MockPage() {
           <div key={k} className="listrow"><span className="lr-t"><b>{it.title}</b><small>{({ card: "Concept", drill: "Distributed systems", design: "System design", story: "Behavioural" })[it.kind]}</small></span>
             <span className="mx-s" style={{ color: tone((mock.scores[k] ?? 0) * 10) }}>{mock.scores[k] ?? "–"}<small>/10</small></span></div>
         ))}</div>
-        <button className="primary" style={{ width: "100%" }} onClick={() => { setMock(null); reload(); }}>Done</button>
+        <button className="primary w-full" onClick={() => { setMock(null); reload(); }}>Done</button>
       </>
     );
   }
@@ -140,7 +140,7 @@ export function MockPage() {
     <>
       <div className="mockbar">
         <span className={`timer ${left < 300000 ? "low" : ""}`}>{Math.floor(left / 60000)}:{String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}</span>
-        <div className="segbar" style={{ flex: 1 }}>{mock.items.map((_, k) => <i key={k} className={mock.scores[k] != null ? "ok" : k === i ? "part" : ""} onClick={() => setI(k)} />)}</div>
+        <div className="segbar flex-1">{mock.items.map((_, k) => <i key={k} className={mock.scores[k] != null ? "ok" : k === i ? "part" : ""} onClick={() => setI(k)} />)}</div>
         <span className="small muted">{i + 1}/{mock.items.length}</span>
       </div>
       <section className="panel">
@@ -151,7 +151,7 @@ export function MockPage() {
       <GradeBox key={`${mock.id}-${i}`} kind={it.kind} id={it.id} answer={answers[i] ?? ""} onAnswer={(v) => setAnswers({ ...answers, [i]: v })} title="Your answer"
         placeholder="Type your answer as you would say it."
         onGraded={(g) => setMock({ ...mock, scores: mock.scores.map((s, k) => (k === i ? Math.max(s ?? 0, g.score) : s)) })} />
-      <div className="row" style={{ gap: 8 }}>
+      <div className="row gap-8">
         {i < mock.items.length - 1 && <button className="ghost" onClick={() => setI(i + 1)}>Next question<Icon name="arrow" /></button>}
         <button className={graded === mock.items.length ? "primary" : "ghost"} onClick={finish}>Finish{graded < mock.items.length ? ` (${graded}/${mock.items.length} answered)` : ""}</button>
       </div>

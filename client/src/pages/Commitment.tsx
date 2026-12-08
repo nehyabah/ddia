@@ -101,7 +101,7 @@ export function CommitmentPage() {
           <span className="small muted">≈ {per} min on each study day{f.weeklyMinutes >= 60 ? ` · ${(f.weeklyMinutes / 60).toFixed(1)} h/week` : ""}</span>
         </div>
         <h3 style={{ marginTop: 20 }}>Accountability partner <span className="small muted">optional</span></h3>
-        <p className="small muted" style={{ marginTop: 0 }}>They get your weekly report and a heads-up if you miss two planned days in a row. Nothing else.</p>
+        <p className="small muted mt-0">They get your weekly report and a heads-up if you miss two planned days in a row. Nothing else.</p>
         <label className="lbl" htmlFor="pn">Their name</label>
         <input id="pn" className="field" value={f.partnerName} onChange={(e) => setF({ ...f, partnerName: e.target.value })} placeholder="e.g. Sam" />
         <label className="lbl" htmlFor="pe">Their email</label>

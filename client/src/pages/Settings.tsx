@@ -83,12 +83,12 @@ export function Settings() {
       <h2>{profile.user.username}</h2>
       <p className="lede">Level {profile.level} · {profile.xp.toLocaleString()} XP · best streak {profile.bestStreak} {profile.bestStreak === 1 ? "day" : "days"}</p>
       <div className="morelinks">
-        <Link to="/notes" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="notes" /></span><span className="tx"><h4>Notes & stars</h4><p style={{ margin: 0 }}>Your revision sheet</p></span><span className="go"><Icon name="arrow" /></span></Link>
-        <Link to="/search" className="trackcard"><span className="ti warm" style={{ width: 40, height: 40 }}><Icon name="search" /></span><span className="tx"><h4>Search</h4><p style={{ margin: 0 }}>Cards, terms, questions</p></span><span className="go"><Icon name="arrow" /></span></Link>
-        <Link to="/stats" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="chart" /></span><span className="tx"><h4>Stats</h4><p style={{ margin: 0 }}>Progress, weekly report</p></span><span className="go"><Icon name="arrow" /></span></Link>
-        <Link to="/progress" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="chart" /></span><span className="tx"><h4>Engineering progress</h4><p style={{ margin: 0 }}>Skill levels from real evidence</p></span><span className="go"><Icon name="arrow" /></span></Link>
-        <Link to="/history" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="review" /></span><span className="tx"><h4>History</h4><p style={{ margin: 0 }}>Past answers and feedback</p></span><span className="go"><Icon name="arrow" /></span></Link>
-        <Link to="/readiness" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="trophy" /></span><span className="tx"><h4>Readiness</h4><p style={{ margin: 0 }}>By area and company</p></span><span className="go"><Icon name="arrow" /></span></Link>
+        <Link to="/notes" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="notes" /></span><span className="tx"><h4>Notes & stars</h4><p className="m-0">Your revision sheet</p></span><span className="go"><Icon name="arrow" /></span></Link>
+        <Link to="/search" className="trackcard"><span className="ti warm" style={{ width: 40, height: 40 }}><Icon name="search" /></span><span className="tx"><h4>Search</h4><p className="m-0">Cards, terms, questions</p></span><span className="go"><Icon name="arrow" /></span></Link>
+        <Link to="/stats" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="chart" /></span><span className="tx"><h4>Stats</h4><p className="m-0">Progress, weekly report</p></span><span className="go"><Icon name="arrow" /></span></Link>
+        <Link to="/progress" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="chart" /></span><span className="tx"><h4>Engineering progress</h4><p className="m-0">Skill levels from real evidence</p></span><span className="go"><Icon name="arrow" /></span></Link>
+        <Link to="/history" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="review" /></span><span className="tx"><h4>History</h4><p className="m-0">Past answers and feedback</p></span><span className="go"><Icon name="arrow" /></span></Link>
+        <Link to="/readiness" className="trackcard"><span className="ti ddia" style={{ width: 40, height: 40 }}><Icon name="trophy" /></span><span className="tx"><h4>Readiness</h4><p className="m-0">By area and company</p></span><span className="go"><Icon name="arrow" /></span></Link>
       </div>
 
       <LearningSetup />
@@ -100,7 +100,7 @@ export function Settings() {
         <p className="small muted">XP to earn each day. A 10‑question quiz run is roughly 100–150 XP.</p>
         <div className="row" style={{ alignItems: "center" }}>
           <input className="field" type="number" min={10} max={5000} step={10} value={goal} onChange={(e) => setGoal(e.target.value)} style={{ maxWidth: 140 }} />
-          <button className="primary" style={{ marginTop: 0 }}>Save</button>
+          <button className="primary mt-0">Save</button>
         </div>
       </form>
 
@@ -228,7 +228,7 @@ export function InterviewSettings() {
       <select id="rhour" className="field" value={hour} onChange={(e) => setHour(Number(e.target.value))} style={{ maxWidth: 220 }}>
         {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
       </select>
-      <div className="row" style={{ gap: 8, alignItems: "center" }}>
+      <div className="row gap-8 items-center">
         <button className="primary">Save</button>
         {push.supported ? (push.subscribed
           ? <button type="button" className="ghost" onClick={disablePush}>Turn off reminders</button>
@@ -245,7 +245,7 @@ function VoiceSettings() {
   return (
     <div className="panel">
       <h3>Voice</h3>
-      <p className="small muted" style={{ marginTop: 0 }}>
+      <p className="small muted mt-0">
         {canListen ? "Tap “Speak your answer” on any answer box to answer out loud; you’ll also get feedback on pace and filler words." : "Voice answers aren’t supported in this browser. On iPhone, use Safari; on Android or desktop, use Chrome."}
       </p>
       {canSpeak && (

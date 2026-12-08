@@ -75,14 +75,14 @@ export function VerifyPlay() {
   return (
     <>
       <Link to="/ai" className="back"><Icon name="back" />AI-assisted engineering</Link>
-      <div className="chips" style={{ marginBottom: 6 }}><span className="chip">Verify AI code</span><span className={`chip lvl ${data.level}`}>{data.level}</span>{data.solved && <span className="done-tag"><Icon name="check" size={11} />All defects exposed</span>}</div>
+      <div className="chips mb-6"><span className="chip">Verify AI code</span><span className={`chip lvl ${data.level}`}>{data.level}</span>{data.solved && <span className="done-tag"><Icon name="check" size={11} />All defects exposed</span>}</div>
       <h2>{data.title}</h2>
-      <section className="panel"><div className="steplabel" style={{ marginTop: 0 }}><span>What was asked</span></div><Prose text={data.task} /></section>
-      <section className="panel agentnote"><div className="steplabel" style={{ marginTop: 0 }}><span>The agent says</span></div><Prose text={data.agentNote} /></section>
+      <section className="panel"><div className="steplabel mt-0"><span>What was asked</span></div><Prose text={data.task} /></section>
+      <section className="panel agentnote"><div className="steplabel mt-0"><span>The agent says</span></div><Prose text={data.agentNote} /></section>
       {data.aiFiles.map((f) => <div key={f.path}><div className="steplabel"><span>{f.path} (AI-generated)</span></div><pre className="code prosecode small-code">{f.code}</pre></div>)}
       <details className="panel"><summary className="small"><b>The agent’s own tests</b> ({data.agentTests.length}, all passing)</summary><pre className="code prosecode small-code">{data.agentTests.map((t) => `${t.call}  // → ${JSON.stringify(t.expected)}`).join("\n")}</pre></details>
       <section className="panel">
-        <h3 style={{ marginTop: 0 }}>Your tests</h3>
+        <h3 className="mt-0">Your tests</h3>
         <p className="small muted">The code contains {data.defectCount} defects. Write tests against <code className="ic">{data.fn}</code> that a correct implementation passes but this one fails. Each test is one expression and the JSON you expect back.</p>
         {rows.map((r, i) => (
           <div key={i} className="testrow">
@@ -93,11 +93,11 @@ export function VerifyPlay() {
               {!result.perTest[i].onReference ? "Fails on a correct implementation too: check your expected value." : result.perTest[i].exposes.length ? `Exposes ${result.perTest[i].exposes.length} defect${result.perTest[i].exposes.length === 1 ? "" : "s"}` : "Passes everywhere: doesn’t catch anything"}</small>}
           </div>
         ))}
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row gap-8">
           <button className="ghost" onClick={() => setRows([...rows, { name: "", call: "", expected: "" }])}>Add test</button>
           <button className="primary" onClick={check} disabled={busy}>{busy ? "Checking…" : "Check my tests"}</button>
         </div>
-        {result && <p className="small" style={{ marginBottom: 0 }}><b>{result.exposed}/{result.total} defects exposed.</b></p>}
+        {result && <p className="small mb-0"><b>{result.exposed}/{result.total} defects exposed.</b></p>}
       </section>
       {data.reveal && (
         <details className="panel" open={data.solved}>
@@ -118,11 +118,11 @@ export function SpecPlay() {
   return (
     <>
       <Link to="/ai" className="back"><Icon name="back" />AI-assisted engineering</Link>
-      <div className="chips" style={{ marginBottom: 6 }}><span className="chip">Spec for an agent</span><span className={`chip lvl ${data.level}`}>{data.level}</span></div>
+      <div className="chips mb-6"><span className="chip">Spec for an agent</span><span className={`chip lvl ${data.level}`}>{data.level}</span></div>
       <h2>{data.title}</h2>
       <section className="panel"><Prose text={data.task} /></section>
       <section className="panel">
-        <h3 style={{ marginTop: 0 }}>{data.goal}</h3>
+        <h3 className="mt-0">{data.goal}</h3>
         <GradeBox kind={"aispec" as never} id={data.id} title="Your spec" placeholder={"Goal:\nContext to give the agent:\nConstraints / don't change:\nAcceptance criteria:\nEdge cases:\nSteps / checkpoints:\nHow you'll verify:"} />
       </section>
     </>
@@ -145,18 +145,18 @@ export function ComparePlay() {
   return (
     <>
       <Link to="/ai" className="back"><Icon name="back" />AI-assisted engineering</Link>
-      <div className="chips" style={{ marginBottom: 6 }}><span className="chip">Compare implementations</span><span className={`chip lvl ${data.level}`}>{data.level}</span></div>
+      <div className="chips mb-6"><span className="chip">Compare implementations</span><span className={`chip lvl ${data.level}`}>{data.level}</span></div>
       <h2>{data.title}</h2>
       <section className="panel"><Prose text={data.task} /></section>
       {data.options.map((o) => (
         <button key={o.label} className={`panel optcode ${chosen === o.i ? "on" : ""} ${data.reveal ? (o.i === data.reveal.best ? "best" : chosen === o.i ? "wrong" : "") : ""}`} disabled={!!data.reveal} onClick={() => setPick(o.i)}>
-          <div className="steplabel" style={{ marginTop: 0 }}><span>Option {o.label} · {o.author}</span>{data.reveal && o.i === data.reveal.best && <span className="n">best</span>}</div>
+          <div className="steplabel mt-0"><span>Option {o.label} · {o.author}</span>{data.reveal && o.i === data.reveal.best && <span className="n">best</span>}</div>
           <pre className="code prosecode small-code">{o.code}</pre>
         </button>
       ))}
-      {!data.reveal ? <button className="primary" style={{ width: "100%" }} disabled={pick == null} onClick={choose}>Merge this one</button> : (
+      {!data.reveal ? <button className="primary w-full" disabled={pick == null} onClick={choose}>Merge this one</button> : (
         <section className="panel">
-          <h3 style={{ marginTop: 0 }}>{data.choice === data.reveal.best ? "Good call." : `Option ${data.options.find((o) => o.i === data.reveal!.best)?.label} was the better merge.`}</h3>
+          <h3 className="mt-0">{data.choice === data.reveal.best ? "Good call." : `Option ${data.options.find((o) => o.i === data.reveal!.best)?.label} was the better merge.`}</h3>
           <ul className="tidy small">{data.reveal.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
           <GradeBox kind={"aicompare" as never} id={data.id} title="Justify the choice" placeholder="Why this one should merge and what's wrong with the others (correctness, edge cases, security, maintainability, tests)…" />
         </section>

@@ -2,7 +2,7 @@
 export type ThemePref = "system" | "light" | "dark";
 
 const KEY = "ddia-theme";
-const BG = { light: "#F6F5F3", dark: "#131312" };
+const BG = { light: "#FAFAF9", dark: "#0E0E10" };
 
 export function getThemePref(): ThemePref {
   try {

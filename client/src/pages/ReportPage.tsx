@@ -32,14 +32,14 @@ export function ReportPage() {
     <>
       <Link className="back" to="/stats"><Icon name="back" size={16} />Stats</Link>
       <div className="row" style={{ alignItems: "center", justifyContent: "space-between" }}>
-        <h2 style={{ margin: 0 }}>Weekly report</h2>
+        <h2 className="m-0">Weekly report</h2>
         <div className="row" style={{ alignItems: "center" }}>
           <button className="iconbtn" onClick={() => setWeeksAgo((w) => w + 1)} aria-label="Previous week">‹</button>
           <span className="small muted" style={{ minWidth: 130, textAlign: "center" }}>{weeksAgo === 0 ? "This week" : weeksAgo === 1 ? "Last week" : r.range.label}</span>
           <button className="iconbtn" disabled={weeksAgo === 0} onClick={() => setWeeksAgo((w) => Math.max(0, w - 1))} aria-label="Next week">›</button>
         </div>
       </div>
-      <p className="lede" style={{ marginTop: 6 }}>{r.range.label} · {t.daysActive}/7 days active · goal hit on {t.goalDays} {t.goalDays === 1 ? "day" : "days"}</p>
+      <p className="lede mt-6">{r.range.label} · {t.daysActive}/7 days active · goal hit on {t.goalDays} {t.goalDays === 1 ? "day" : "days"}</p>
 
       <div className="kpis">
         <div className="kpi"><div className="v">{fmtMin(t.activeMinutes)} {tr(tA)}</div><div className="l">active on the platform</div></div>
@@ -77,7 +77,7 @@ export function ReportPage() {
             </div>
           ))}
         </div>
-        <p className="small muted" style={{ marginBottom: 0 }}>Counted only while the app is open and you've interacted in the last minute.</p>
+        <p className="small muted mb-0">Counted only while the app is open and you've interacted in the last minute.</p>
       </div>
 
       {r.chapters.length > 0 && (<>
@@ -95,15 +95,15 @@ export function ReportPage() {
 
       <h3 className="section-h">Needs work</h3>
       <div className="panel">
-        {r.needsWork.length ? <ul className="tidy">{r.needsWork.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="muted" style={{ margin: 0 }}>Nothing flagged this week.</p>}
+        {r.needsWork.length ? <ul className="tidy">{r.needsWork.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="muted m-0">Nothing flagged this week.</p>}
       </div>
 
       <h3 className="section-h">Next steps</h3>
       <div className="panel">
-        {r.nextSteps.length ? <ol className="tidy">{r.nextSteps.map((x, i) => <li key={i}>{x}</li>)}</ol> : <p className="muted" style={{ margin: 0 }}>You're on top of everything. 🎉</p>}
+        {r.nextSteps.length ? <ol className="tidy">{r.nextSteps.map((x, i) => <li key={i}>{x}</li>)}</ol> : <p className="muted m-0">You're on top of everything. 🎉</p>}
       </div>
 
-      <div className="row" style={{ marginTop: 8 }}>
+      <div className="row mt-8">
         <button className="primary" disabled={sending} onClick={send}><Icon name="notes" />{sending ? "Sending…" : r.user.email ? `Email this to ${r.user.email}` : "Email me this report"}</button>
         {!r.user.email && <Link className="ghost" to="/settings" style={{ textDecoration: "none" }}>Add your email</Link>}
       </div>

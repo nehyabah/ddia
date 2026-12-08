@@ -106,7 +106,7 @@ export function DebugPlay() {
   return (
     <>
       <Link to="/debug" className="back"><Icon name="back" />Debugging ladder</Link>
-      <div className="chips" style={{ marginBottom: 6 }}><span className="chip">Level {data.level} · {LEVEL_NAMES[data.level]}</span><span className={`chip lvl ${data.difficulty}`}>{data.difficulty}</span>{data.solved && <span className="done-tag"><Icon name="check" size={11} />Fixed</span>}</div>
+      <div className="chips mb-6"><span className="chip">Level {data.level} · {LEVEL_NAMES[data.level]}</span><span className={`chip lvl ${data.difficulty}`}>{data.difficulty}</span>{data.solved && <span className="done-tag"><Icon name="check" size={11} />Fixed</span>}</div>
       <h2>{data.title}</h2>
       <div className="stepper">
         {steps.map(([k, l], i) => {
@@ -117,7 +117,7 @@ export function DebugPlay() {
 
       {step === "investigate" && (
         <>
-          <section className="panel"><div className="steplabel" style={{ marginTop: 0 }}><span>Ticket</span></div><Prose text={data.ticket} /></section>
+          <section className="panel"><div className="steplabel mt-0"><span>Ticket</span></div><Prose text={data.ticket} /></section>
           <div className="steplabel"><span>Evidence</span><span className="n">decide what’s relevant</span></div>
           <div className="list">
             {data.evidence.map((ev, i) => (
@@ -132,13 +132,13 @@ export function DebugPlay() {
             <div className="steplabel"><span>Tests</span></div>
             <pre className="code prosecode small-code">{data.tests.map((t) => `// ${t.name}\n${t.call}\n// expect ${JSON.stringify(t.expected)}`).join("\n\n")}</pre>
           </details>
-          <button className="primary" style={{ width: "100%" }} onClick={() => setStep("hypothesis")}>I have a theory<Icon name="arrow" /></button>
+          <button className="primary w-full" onClick={() => setStep("hypothesis")}>I have a theory<Icon name="arrow" /></button>
         </>
       )}
 
       {step === "hypothesis" && (
         <section className="panel">
-          <h3 style={{ marginTop: 0 }}>What do you think is wrong?</h3>
+          <h3 className="mt-0">What do you think is wrong?</h3>
           <p className="small muted">Commit to a hypothesis before touching the code: which evidence points where, and what mechanism would produce this symptom. You can revise it later.</p>
           <textarea className="field" rows={5} value={hyp} onChange={(e) => setHyp(e.target.value)} placeholder="e.g. The refund total is computed from the original amount, not the remaining balance, because…" />
           <button className="primary" disabled={!hypOk} onClick={() => setStep("fix")}>Start fixing<Icon name="arrow" /></button>
@@ -151,15 +151,15 @@ export function DebugPlay() {
           <div className="hypnote small"><b>Your hypothesis:</b> {hyp} <button className="linkbtn" onClick={() => setStep("hypothesis")}>edit</button></div>
           <div className="seg scrollseg filetabs">{files.map((f, i) => <button key={f.path} className={tab === i ? "on" : ""} onClick={() => setTab(i)}>{f.path}</button>)}</div>
           {files[tab] && <Editor value={files[tab].code} onChange={(v) => setFiles(files.map((f, i) => (i === tab ? { ...f, code: v } : f)))} rows={18} />}
-          <div className="row" style={{ gap: 8, alignItems: "center" }}>
+          <div className="row gap-8 items-center">
             <button className="primary" onClick={runTests} disabled={busy}>{busy ? "Running…" : "Run tests"}</button>
             <button className="ghost" onClick={() => { if (confirm("Reset your changes to the original code?")) setFiles(data.original); }}>Reset</button>
             {data.hintsUsed < data.hintsTotal && !data.solved && <button className="ghost" onClick={hint}><Icon name="bulb" />Hint ({data.hintsUsed}/{data.hintsTotal})</button>}
           </div>
-          {data.hints.length > 0 && <div className="coach-tip" style={{ marginTop: 12 }}><b>Hints used: {data.hintsUsed}</b>{data.hints.map((h, i) => <span key={i}>{i + 1}. {h}</span>)}</div>}
+          {data.hints.length > 0 && <div className="coach-tip mt-12"><b>Hints used: {data.hintsUsed}</b>{data.hints.map((h, i) => <span key={i}>{i + 1}. {h}</span>)}</div>}
           {run && (
             <section className="panel testres">
-              <h3 style={{ marginTop: 0 }}>{passed === run.results.length ? "All tests pass" : `${passed}/${run.results.length} tests pass`}</h3>
+              <h3 className="mt-0">{passed === run.results.length ? "All tests pass" : `${passed}/${run.results.length} tests pass`}</h3>
               {run.results.map((t) => (
                 <div key={t.name} className={`tr ${t.ok ? "ok" : "bad"}`}>
                   <span className="tr-i"><Icon name={t.ok ? "check" : "x"} size={14} /></span>
@@ -175,7 +175,7 @@ export function DebugPlay() {
 
       {step === "explain" && (
         <section className="panel">
-          <h3 style={{ marginTop: 0 }}>Explain the root cause</h3>
+          <h3 className="mt-0">Explain the root cause</h3>
           <p className="small muted">What actually caused it, which evidence pointed there, and how you verified the fix. A working fix with a wrong explanation is a lucky fix.</p>
           <textarea className="field" rows={6} value={rc} onChange={(e) => setRc(e.target.value)} placeholder="Root cause, evidence, verification…" />
           <GradeBox kind="ladder" id={data.id} answer={rc} onAnswer={setRc} hideInput title="Root-cause review" />
@@ -190,7 +190,7 @@ export function DebugPlay() {
           {data.reveal.fixedFiles.map((f) => <div key={f.path}><div className="steplabel"><span>{f.path} (fixed)</span></div><pre className="code prosecode small-code">{f.code}</pre></div>)}
         </details>
       )}
-      <button className="ghost" style={{ width: "100%" }} onClick={() => nav("/debug")}>Back to the ladder</button>
+      <button className="ghost w-full" onClick={() => nav("/debug")}>Back to the ladder</button>
     </>
   );
 }
@@ -251,13 +251,13 @@ export function PRReview() {
   return (
     <>
       <Link to="/pr" className="back"><Icon name="back" />Code review</Link>
-      <div className="chips" style={{ marginBottom: 6 }}><span className={`chip lvl ${data.level}`}>{data.level}</span>{data.author === "ai-agent" && <span className="chip">AI-generated PR</span>}</div>
+      <div className="chips mb-6"><span className={`chip lvl ${data.level}`}>{data.level}</span>{data.author === "ai-agent" && <span className="chip">AI-generated PR</span>}</div>
       <h2>{data.title}</h2>
       {result && (
         <section className={`panel prresult ${result.passed ? "ok" : "bad"}`}>
           <div className="s2-top"><span className="s2-num" style={{ color: result.passed ? "var(--teal)" : "var(--red)" }}>{Math.round(result.score * 100)}<small>%</small></span>
             <span className="s2-verdict">{result.passed ? "Good review." : result.missedCritical ? "A critical issue slipped through." : "Not quite there."} {result.verdictOk ? "" : `The right call was "${result.expectedVerdict === "request-changes" ? "request changes" : "approve with nits"}".`}</span></div>
-          <div className="s2-meta" style={{ marginTop: 8 }}>
+          <div className="s2-meta mt-8">
             <span><i className="ok" />{result.issues.filter((i) => i.found).length} found</span>
             <span><i className="bad" />{result.issues.filter((i) => !i.found).length} missed</span>
             <span><i className="warn" />{result.falseAlarms.length} other comments</span>
@@ -276,7 +276,7 @@ export function PRReview() {
           </>)}
         </section>
       )}
-      <section className="panel"><Prose text={data.description} />{data.context && <p className="small muted" style={{ marginBottom: 0 }}>{data.context}</p>}</section>
+      <section className="panel"><Prose text={data.description} />{data.context && <p className="small muted mb-0">{data.context}</p>}</section>
       <p className="small muted">Tap a line to comment. {comments.length} comment{comments.length === 1 ? "" : "s"}.</p>
       {data.files.map((f) => (
         <section key={f.path} className="difffile">
@@ -303,8 +303,8 @@ export function PRReview() {
                       </div>
                       <textarea className="field" rows={2} value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} placeholder="What's wrong and what happens if this merges?" />
                       <div className="row" style={{ gap: 6 }}>
-                        <button className="primary" style={{ marginTop: 0 }} onClick={() => { setComments([...comments, draft]); setDraft(null); }}>Add comment</button>
-                        <button className="ghost" style={{ marginTop: 0 }} onClick={() => setDraft(null)}>Cancel</button>
+                        <button className="primary mt-0" onClick={() => { setComments([...comments, draft]); setDraft(null); }}>Add comment</button>
+                        <button className="ghost mt-0" onClick={() => setDraft(null)}>Cancel</button>
                       </div>
                     </div>
                   )}
@@ -316,15 +316,15 @@ export function PRReview() {
       ))}
       {!result ? (
         <section className="panel">
-          <h3 style={{ marginTop: 0 }}>Your verdict</h3>
+          <h3 className="mt-0">Your verdict</h3>
           <div className="seg">
             <button className={verdict === "request-changes" ? "on" : ""} onClick={() => setVerdict("request-changes")}>Request changes</button>
             <button className={verdict === "approve-with-nits" ? "on" : ""} onClick={() => setVerdict("approve-with-nits")}>Approve (with nits)</button>
           </div>
-          <button className="primary" style={{ width: "100%" }} disabled={!verdict || busy} onClick={submit}>Submit review</button>
+          <button className="primary w-full" disabled={!verdict || busy} onClick={submit}>Submit review</button>
         </section>
       ) : (
-        <button className="ghost" style={{ width: "100%" }} onClick={() => { setResult(null); }}>Review again</button>
+        <button className="ghost w-full" onClick={() => { setResult(null); }}>Review again</button>
       )}
     </>
   );

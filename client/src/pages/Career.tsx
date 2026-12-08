@@ -57,9 +57,9 @@ export function ThisWeekCard() {
       <h3 style={{ margin: "6px 0 2px" }}>Week {w.n}: {w.title}</h3>
       <div className="small muted" style={{ marginBottom: 8 }}>{w.done}/{w.total} done · {fmt(w.from)} – {fmt(w.to)}</div>
       <div className="road-line"><i style={{ width: `${data.progress}%` }} />{data.months.map((x, i) => <span key={i} style={{ left: `${(i / data.months.length) * 100}%` }} />)}</div>
-      <div className="checks" style={{ marginTop: 10 }}>{w.checks.map((c) => <CheckRow key={c.label} c={c} />)}</div>
+      <div className="checks mt-10">{w.checks.map((c) => <CheckRow key={c.label} c={c} />)}</div>
       {data.carried.length > 0 && (<>
-        <div className="steplabel" style={{ marginTop: 10 }}><span>Still open from earlier weeks</span></div>
+        <div className="steplabel mt-10"><span>Still open from earlier weeks</span></div>
         <div className="checks">{data.carried.map((c) => <CheckRow key={c.label} c={c} />)}</div>
       </>)}
       <Link to="/roadmap" className="linkbtn" style={{ display: "inline-block", marginTop: 10 }}>See the whole roadmap →</Link>
@@ -99,25 +99,25 @@ export function Setup() {
         </section>
       )}
       <section className="panel">
-        <h3 style={{ marginTop: 0 }}>When is your interview?</h3>
+        <h3 className="mt-0">When is your interview?</h3>
         <div className="seg">
           <button type="button" className={!hasDate ? "on" : ""} onClick={() => setHasDate(false)}>No date yet</button>
           <button type="button" className={hasDate ? "on" : ""} onClick={() => setHasDate(true)}>I have a date</button>
         </div>
         {hasDate && <input className="field" type="date" min={min} value={date} onChange={(e) => setDate(e.target.value)} style={{ maxWidth: 220 }} />}
-        <p className="small muted" style={{ marginBottom: 0 }}>{weeks} weeks{hasDate && date ? " until your interview: the months stretch or compress to fit" : ", the full six months"}. You can change this later under You.</p>
+        <p className="small muted mb-0">{weeks} weeks{hasDate && date ? " until your interview: the months stretch or compress to fit" : ", the full six months"}. You can change this later under You.</p>
       </section>
       <section className="panel">
-        <h3 style={{ marginTop: 0 }}>Aiming at a company? <span className="small muted">optional</span></h3>
+        <h3 className="mt-0">Aiming at a company? <span className="small muted">optional</span></h3>
         <div className="themegrid">
           {COMPANIES.map((c) => {
             const on = companies.includes(c.id);
             return <button type="button" key={c.id} className={`themechip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => setCompanies(on ? companies.filter((x) => x !== c.id) : [...companies, c.id])}>{on ? "✓ " : ""}{c.name}</button>;
           })}
         </div>
-        <p className="small muted" style={{ marginBottom: 0 }}>Adds company-specific prep in the last month. MongoDB also adds its database chapters and query lab.</p>
+        <p className="small muted mb-0">Adds company-specific prep in the last month. MongoDB also adds its database chapters and query lab.</p>
       </section>
-      <button className="primary" style={{ width: "100%" }} disabled={busy}>{busy ? "Starting…" : "Start week 1"}</button>
+      <button className="primary w-full" disabled={busy}>{busy ? "Starting…" : "Start week 1"}</button>
     </form>
   );
 }
@@ -136,16 +136,16 @@ export function RoadmapPage() {
         <div>
           <div className="eyebrow">Week {data.week} of {data.totalWeeks}</div>
           <h3 style={{ margin: "4px 0", color: STATUS_TONE[data.status] }}>{data.status[0].toUpperCase() + data.status.slice(1)}</h3>
-          <p className="small muted" style={{ margin: 0 }}>Readiness {data.readiness} vs {data.expectedNow} expected by now{data.gap < 0 ? `: ${-data.gap} point${data.gap === -1 ? "" : "s"} to catch up` : ""}.</p>
+          <p className="small muted m-0">Readiness {data.readiness} vs {data.expectedNow} expected by now{data.gap < 0 ? `: ${-data.gap} point${data.gap === -1 ? "" : "s"} to catch up` : ""}.</p>
         </div>
         <div className="road-line big"><i style={{ width: `${data.progress}%` }} />{data.months.map((x, i) => <span key={i} style={{ left: `${(i / data.months.length) * 100}%` }} />)}</div>
         <button className="linkbtn" onClick={() => setEditStart(!editStart)}>Started on {fmt(data.start)} · change</button>
         {editStart && (
-          <form className="row" style={{ gap: 8, alignItems: "center" }} onSubmit={async (e) => { e.preventDefault(); const v = (e.currentTarget.elements.namedItem("s") as HTMLInputElement).value; setData(await api.put<Roadmap>("/roadmap/start", { start: v })); setEditStart(false); toast("Start date updated"); }}>
-            <input name="s" className="field" type="date" defaultValue={data.start} style={{ maxWidth: 200 }} /><button className="primary" style={{ marginTop: 0 }}>Save</button>
+          <form className="row gap-8 items-center" onSubmit={async (e) => { e.preventDefault(); const v = (e.currentTarget.elements.namedItem("s") as HTMLInputElement).value; setData(await api.put<Roadmap>("/roadmap/start", { start: v })); setEditStart(false); toast("Start date updated"); }}>
+            <input name="s" className="field" type="date" defaultValue={data.start} style={{ maxWidth: 200 }} /><button className="primary mt-0">Save</button>
           </form>
         )}
-        <p className="small muted" style={{ marginBottom: 0 }}>Set a target interview date under You and the roadmap stretches or compresses to fit. Rounds in <Link to="/applications">Applications</Link> drive your daily plan countdown.</p>
+        <p className="small muted mb-0">Set a target interview date under You and the roadmap stretches or compresses to fit. Rounds in <Link to="/applications">Applications</Link> drive your daily plan countdown.</p>
       </section>
       <div className="months">
         {data.months.map((m) => (
@@ -196,8 +196,8 @@ export function ApplicationsPage() {
       <div className="pipeline">
         {data.stages.filter((s) => !["rejected", "withdrawn"].includes(s)).map((s) => <span key={s}><b>{data.apps.filter((a) => a.stage === s).length}</b><small>{STAGE_LABEL[s]}</small></span>)}
       </div>
-      {edit ? <AppForm app={edit} stages={data.stages} onDone={() => { setEdit(null); reload(); }} /> : <button className="primary" style={{ width: "100%" }} onClick={() => setEdit({ company: "", stage: "interested" })}>Add an application</button>}
-      <div className="list" style={{ marginTop: 12 }}>
+      {edit ? <AppForm app={edit} stages={data.stages} onDone={() => { setEdit(null); reload(); }} /> : <button className="primary w-full" onClick={() => setEdit({ company: "", stage: "interested" })}>Add an application</button>}
+      <div className="list mt-12">
         {active.map((a) => <AppRow key={a.id} a={a} open={open === a.id} onToggle={() => setOpen(open === a.id ? null : a.id)} onEdit={() => setEdit(a)} onChange={reload} />)}
       </div>
       {closed.length > 0 && (<><h3 className="section-h">Closed</h3><div className="list">{closed.map((a) => <AppRow key={a.id} a={a} open={open === a.id} onToggle={() => setOpen(open === a.id ? null : a.id)} onEdit={() => setEdit(a)} onChange={reload} />)}</div></>)}
@@ -218,7 +218,7 @@ function AppRow({ a, open, onToggle, onEdit, onChange }: { a: App; open: boolean
         <div className="qrow-b">
           {a.url && <p className="small"><a href={a.url} target="_blank" rel="noreferrer">Job posting ↗</a></p>}
           {(a.referral || a.recruiter) && <p className="small muted">{a.referral && `Referral: ${a.referral}`}{a.referral && a.recruiter ? " · " : ""}{a.recruiter && `Recruiter: ${a.recruiter}`}</p>}
-          {a.notes && <p className="small" style={{ whiteSpace: "pre-wrap" }}>{a.notes}</p>}
+          {a.notes && <p className="small pre-wrap">{a.notes}</p>}
           <div className="steplabel"><span>Rounds</span></div>
           {a.rounds.length === 0 && <p className="small muted">No rounds yet.</p>}
           {a.rounds.map((r) => (
@@ -227,7 +227,7 @@ function AppRow({ a, open, onToggle, onEdit, onChange }: { a: App; open: boolean
             </button>
           ))}
           {round ? <RoundForm appId={a.id} r={round} onDone={() => { setRound(null); onChange(); }} /> : (
-            <div className="row" style={{ gap: 8 }}>
+            <div className="row gap-8">
               <button className="ghost" onClick={() => setRound({ kind: "Phone screen", at: new Date().toISOString().slice(0, 10), outcome: "pending" })}>Add round</button>
               <button className="ghost" onClick={onEdit}>Edit</button>
             </div>
@@ -256,9 +256,9 @@ function AppForm({ app, stages, onDone }: { app: Partial<App>; stages: string[];
       <label className="lbl">Referral</label><input className="field" value={f.referral ?? ""} onChange={set("referral")} placeholder="Who referred you?" />
       <label className="lbl">Recruiter</label><input className="field" value={f.recruiter ?? ""} onChange={set("recruiter")} placeholder="Name / email" />
       <label className="lbl">Notes</label><textarea className="field" rows={3} value={f.notes ?? ""} onChange={set("notes")} />
-      <div className="row" style={{ gap: 8 }}>
+      <div className="row gap-8">
         <button className="primary">Save</button><button type="button" className="ghost" onClick={onDone}>Cancel</button>
-        {f.id ? <button type="button" className="iconbtn danger" style={{ marginTop: 16 }} onClick={remove}>Delete</button> : null}
+        {f.id ? <button type="button" className="iconbtn danger mt-16" onClick={remove}>Delete</button> : null}
       </div>
     </form>
   );
@@ -271,7 +271,7 @@ function RoundForm({ appId, r, onDone }: { appId: number; r: Partial<Round>; onD
   const past = !!f.at && f.at <= new Date().toISOString().slice(0, 10);
   return (
     <form className="roundform" onSubmit={save}>
-      <div className="row" style={{ gap: 8 }}>
+      <div className="row gap-8">
         <select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} style={{ flex: 2 }}>{ROUND_KINDS.map((k) => <option key={k}>{k}</option>)}</select>
         <input className="field" type="date" value={f.at} onChange={(e) => setF({ ...f, at: e.target.value })} style={{ flex: 1 }} />
       </div>
@@ -282,10 +282,10 @@ function RoundForm({ appId, r, onDone }: { appId: number; r: Partial<Round>; onD
         </select>
         <textarea className="field" rows={3} value={f.reflection ?? ""} onChange={(e) => setF({ ...f, reflection: e.target.value })} placeholder="Reflection: what did they ask? what went well? what would you do differently?" />
       </>)}
-      <div className="row" style={{ gap: 8 }}>
-        <button className="primary" style={{ marginTop: 6 }}>Save round</button>
-        <button type="button" className="ghost" style={{ marginTop: 6 }} onClick={onDone}>Cancel</button>
-        {f.id ? <button type="button" className="iconbtn danger" style={{ marginTop: 10 }} onClick={remove}>Delete</button> : null}
+      <div className="row gap-8">
+        <button className="primary mt-6">Save round</button>
+        <button type="button" className="ghost mt-6" onClick={onDone}>Cancel</button>
+        {f.id ? <button type="button" className="iconbtn danger mt-10" onClick={remove}>Delete</button> : null}
       </div>
     </form>
   );
@@ -307,7 +307,7 @@ export function DeepDivePage() {
       <Link to="/interview" className="back"><Icon name="back" />Interview</Link>
       <h2>Project deep dive</h2>
       <p className="lede">Stripe and MongoDB commonly spend a whole round on one project you built. Write up your strongest one section by section, get each part reviewed, then practise the probing questions.</p>
-      <div className="segbar" style={{ marginBottom: 12 }}>{data.sections.map((s) => <i key={s.key} className={(s.best ?? 0) >= 7 ? "ok" : s.best != null ? "part" : ""} title={s.title} />)}</div>
+      <div className="segbar mb-12">{data.sections.map((s) => <i key={s.key} className={(s.best ?? 0) >= 7 ? "ok" : s.best != null ? "part" : ""} title={s.title} />)}</div>
       <div className="seg">
         <button className={tab === "write" ? "on" : ""} onClick={() => setTab("write")}>Write-up ({passed}/{data.sections.length})</button>
         <button className={tab === "probes" ? "on" : ""} onClick={() => setTab("probes")}>Probing questions ({data.probes.length})</button>
@@ -347,7 +347,7 @@ function DDSectionCard({ n, s, open, onOpen, onGraded }: { n: number; s: DDSecti
       </button>
       {open && (
         <div className="step-b">
-          <p className="small muted" style={{ marginTop: 0 }}>{s.prompt}</p>
+          <p className="small muted mt-0">{s.prompt}</p>
           <ul className="tidy small muted">{s.tips.map((t, i) => <li key={i}>{t}</li>)}</ul>
           <textarea className="field" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="Be specific: numbers, names of systems, what YOU decided." />
           <GradeBox kind="project" id={s.key} answer={text} onAnswer={setText} hideInput title={`${s.title} review`} onGraded={onGraded} />
@@ -373,13 +373,13 @@ export function WhyUsPage() {
       <p className="lede">Two moments that decide a lot: “why do you want to work here?” and “do you have any questions for us?”. Prepare both for each company.</p>
       <div className="seg">{data.map((x) => <button key={x.id} className={c.id === x.id ? "on" : ""} onClick={() => setCo(x.id)}>{x.name}{x.best != null ? ` · ${x.best}/10` : ""}</button>)}</div>
       <section className="panel">
-        <h3 style={{ marginTop: 0 }}>{c.prompt}</h3>
+        <h3 className="mt-0">{c.prompt}</h3>
         <GradeBox key={c.id} kind="why" id={c.id} title="Your answer" placeholder={`Specific reasons: the product, the engineering, and how it connects to what you've built.`} onGraded={reload} />
       </section>
       <h3 className="section-h">Questions to ask {c.name}</h3>
       {groups.map((g) => (
         <section key={g} className="panel askthem">
-          <div className="steplabel" style={{ marginTop: 0 }}><span>{g}</span></div>
+          <div className="steplabel mt-0"><span>{g}</span></div>
           <ul className="tidy">{c.askThem.filter((q) => q.group === g).map((q, i) => <li key={i}>{q.q}</li>)}</ul>
         </section>
       ))}
@@ -407,7 +407,7 @@ export function EstimationList() {
       <div className="seg"><button className={tab === "drills" ? "on" : ""} onClick={() => setTab("drills")}>Drills</button><button className={tab === "ref" ? "on" : ""} onClick={() => setTab("ref")}>Numbers to know</button></div>
       {tab === "ref" ? data.reference.map((g) => (
         <section key={g.group} className="panel refsheet">
-          <div className="steplabel" style={{ marginTop: 0 }}><span>{g.group}</span></div>
+          <div className="steplabel mt-0"><span>{g.group}</span></div>
           {g.items.map(([k, v]) => <div key={k} className="pw-row"><span>{k}</span><b>{v}</b></div>)}
         </section>
       )) : topics.map((t) => (
@@ -445,27 +445,27 @@ export function EstimationPlay() {
   return (
     <>
       <Link to="/estimation" className="back"><Icon name="back" />Estimation</Link>
-      <div className="chips" style={{ marginBottom: 6 }}><span className={`chip lvl ${data.level}`}>{data.level}</span><span className="chip">{data.topic}</span>{data.solved && <span className="done-tag"><Icon name="check" size={11} />Solved</span>}</div>
+      <div className="chips mb-6"><span className={`chip lvl ${data.level}`}>{data.level}</span><span className="chip">{data.topic}</span>{data.solved && <span className="done-tag"><Icon name="check" size={11} />Solved</span>}</div>
       <h2>{data.title}</h2>
       <section className="panel"><Prose text={data.prompt} /></section>
       <form className="panel estform" onSubmit={check}>
         <label className="lbl" htmlFor="ev">Your estimate ({data.unit})</label>
-        <div className="row" style={{ gap: 8, alignItems: "center" }}>
+        <div className="row gap-8 items-center">
           <input id="ev" className="field" inputMode="decimal" value={val} onChange={(e) => setVal(e.target.value)} placeholder="e.g. 12000 or 12k" style={{ flex: 1 }} />
-          <button className="primary" style={{ marginTop: 0 }} disabled={!(v > 0)}>Check</button>
+          <button className="primary mt-0" disabled={!(v > 0)}>Check</button>
         </div>
         <small className="muted">{v > 0 ? `= ${human(v)} ${data.unit}` : "You can type 12k, 3.5m, 2b"} · counts if within ×{data.tolerance} of the reference</small>
-        {res && <div className={`explain ${res.ok ? "ok" : "bad"}`} style={{ marginTop: 10 }}><b>{res.ok ? (res.ratio <= 1.3 ? "Spot on 🎯" : "Close enough ✓") : `Off by ×${res.ratio}: too ${res.off}.`}</b>{!res.ok && !data.reveal && <span className="small"> Check your assumptions and try once more.</span>}</div>}
+        {res && <div className={`explain ${res.ok ? "ok" : "bad"} mt-10`}><b>{res.ok ? (res.ratio <= 1.3 ? "Spot on 🎯" : "Close enough ✓") : `Off by ×${res.ratio}: too ${res.off}.`}</b>{!res.ok && !data.reveal && <span className="small"> Check your assumptions and try once more.</span>}</div>}
       </form>
       {data.reveal && (
         <section className="panel">
-          <h3 style={{ marginTop: 0 }}>Reference: {human(data.reveal.answer)} {data.unit}</h3>
+          <h3 className="mt-0">Reference: {human(data.reveal.answer)} {data.unit}</h3>
           <ol className="tidy small">{data.reveal.steps.map((s, i) => <li key={i}><Prose text={s} /></li>)}</ol>
           {data.reveal.assumptions.length > 0 && <p className="small muted">Assumptions: {data.reveal.assumptions.join("; ")}</p>}
           <div className="coach-tip"><b>So what?</b><span>{data.reveal.takeaway}</span></div>
         </section>
       )}
-      {next && <button className="ghost" style={{ width: "100%" }} onClick={() => nav(`/estimation/${next.id}`)}>Next: {next.title}<Icon name="arrow" /></button>}
+      {next && <button className="ghost w-full" onClick={() => nav(`/estimation/${next.id}`)}>Next: {next.title}<Icon name="arrow" /></button>}
     </>
   );
 }

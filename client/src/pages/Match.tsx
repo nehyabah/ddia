@@ -63,7 +63,7 @@ export function Match() {
     return (
       <div className="qcard summary">
         <span className="bignum">{finish.secs} s</span>
-        <p className="qtext" style={{ marginTop: 10 }}>All pairs matched with {misses} {misses === 1 ? "mistake" : "mistakes"}.</p>
+        <p className="qtext mt-10">All pairs matched with {misses} {misses === 1 ? "mistake" : "mistakes"}.</p>
         <p className="muted">+{finish.xp} XP{finish.secs < 60 && misses === 0 ? " · under a minute with no mistakes" : ""}</p>
         <div className="row">
           <button className="primary" onClick={() => setRound((r) => r + 1)}>Play again</button>

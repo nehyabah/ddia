@@ -101,7 +101,7 @@ export function PracticalPlay() {
   return (
     <>
       <Link to="/practical" className="back"><Icon name="back" />Practical rounds</Link>
-      <div className="chips" style={{ marginBottom: 6 }}><span className="chip">{KIND[data.kind].label}</span><span className={`chip lvl ${data.level}`}>{data.level}</span>{data.bugs ? <span className="chip">{data.bugs} {data.bugs === 1 ? "bug" : "bugs"}</span> : null}{data.solved && <span className="done-tag"><Icon name="check" size={11} />Solved</span>}</div>
+      <div className="chips mb-6"><span className="chip">{KIND[data.kind].label}</span><span className={`chip lvl ${data.level}`}>{data.level}</span>{data.bugs ? <span className="chip">{data.bugs} {data.bugs === 1 ? "bug" : "bugs"}</span> : null}{data.solved && <span className="done-tag"><Icon name="check" size={11} />Solved</span>}</div>
       <h2>{data.title}</h2>
       <section className="panel"><Prose text={data.brief} /></section>
 
@@ -121,16 +121,16 @@ export function PracticalPlay() {
           <pre className="code prosecode small-code">{data.tests.map((t) => `// ${t.name}\n${t.call}\n// expect ${JSON.stringify(t.expected)}`).join("\n\n")}</pre></details>
       </>)}
 
-      <div className="row" style={{ gap: 8 }}>
+      <div className="row gap-8">
         <button className="primary" onClick={runTests} disabled={busy}>{busy ? "Running…" : "Run tests"}</button>
         <button className="ghost" onClick={reset}>Reset</button>
         {hints < data.hints.length && <button className="ghost" onClick={() => setHints(hints + 1)}><Icon name="bulb" />Hint {hints + 1}</button>}
       </div>
-      {hints > 0 && <div className="coach-tip" style={{ marginTop: 12 }}><b>Hints</b>{data.hints.slice(0, hints).map((h, i) => <span key={i}>{i + 1}. {h}</span>)}</div>}
+      {hints > 0 && <div className="coach-tip mt-12"><b>Hints</b>{data.hints.slice(0, hints).map((h, i) => <span key={i}>{i + 1}. {h}</span>)}</div>}
 
       {run && (
         <section className="panel testres">
-          <h3 style={{ marginTop: 0 }}>{passed === run.results.length ? "All tests passed" : `${passed}/${run.results.length} tests passed`}</h3>
+          <h3 className="mt-0">{passed === run.results.length ? "All tests passed" : `${passed}/${run.results.length} tests passed`}</h3>
           {run.results.map((t) => (
             <div key={t.name} className={`tr ${t.ok ? "ok" : "bad"}`}>
               <span className="tr-i"><Icon name={t.ok ? "check" : "x"} size={14} /></span>
@@ -151,7 +151,7 @@ export function PracticalPlay() {
           {data.reveal.solution && <pre className="code prosecode small-code">{data.reveal.solution}</pre>}
         </details>
       )}
-      {next && <button className="ghost" style={{ width: "100%" }} onClick={() => nav(`/practical/${next.id}`)}>Next: {next.title}<Icon name="arrow" /></button>}
+      {next && <button className="ghost w-full" onClick={() => nav(`/practical/${next.id}`)}>Next: {next.title}<Icon name="arrow" /></button>}
     </>
   );
 }

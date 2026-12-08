@@ -50,7 +50,7 @@ export function DesignPlay() {
       <Link to="/design" className="back"><Icon name="back" />Design</Link>
       <h2>{data.title}</h2>
       <section className="panel">
-        <p style={{ marginTop: 0 }}>{data.brief}</p>
+        <p className="mt-0">{data.brief}</p>
         <ul className="tidy small">{data.constraints.map((c, i) => <li key={i}>{c}</li>)}</ul>
         <div className="segbar" aria-label={`${passed} of ${data.sections.length} sections passed`}>
           {data.sections.map((s) => <i key={s.key} className={(s.best ?? 0) >= 7 ? "ok" : s.best != null ? "part" : ""} title={s.title} />)}
@@ -83,7 +83,7 @@ function SectionCard({ n, promptId, s, open, onOpen, onGraded }: { n: number; pr
       </button>
       {open && (
         <div className="step-b">
-          <p className="small muted" style={{ marginTop: 0 }}>{s.prompt}</p>
+          <p className="small muted mt-0">{s.prompt}</p>
           <textarea className="field" rows={8} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Bullet points are fine. Be specific: numbers, choices and why." />
           <GradeBox kind="design" id={`${promptId}:${s.key}`} answer={answer} onAnswer={setAnswer} hideInput title={`${s.title} review`} onGraded={onGraded} />
         </div>

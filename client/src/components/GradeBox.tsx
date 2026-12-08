@@ -55,7 +55,7 @@ export function GradeBox({ kind, id, placeholder, answer: extAnswer, onAnswer, h
   }
 
   if (status && !status.enabled) {
-    return <p className="small muted" style={{ marginTop: 12 }}>Answer review is off: add <code className="ic">ANTHROPIC_API_KEY</code> to the server to enable it.</p>;
+    return <p className="small muted mt-12">Answer review is off: add <code className="ic">ANTHROPIC_API_KEY</code> to the server to enable it.</p>;
   }
 
   const tone = (s: number) => (s >= 8 ? "var(--teal)" : s >= 5 ? "var(--amber)" : "var(--red)");
@@ -63,7 +63,7 @@ export function GradeBox({ kind, id, placeholder, answer: extAnswer, onAnswer, h
   return (
     <div className="coach">
       <div className="coach-h">
-        <img className="coach-orb" src="/art/orb.webp" alt="" />
+        <span className="coach-orb"><Icon name="sparkle" /></span>
         <span className="coach-t"><b>{title ?? "Answer review"}</b><small>Checked against the reference notes{status ? ` · ${status.limit - status.used} left today` : ""}</small></span>
       </div>
       {!hideInput && (

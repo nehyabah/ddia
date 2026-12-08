@@ -122,9 +122,9 @@ export function WarmUp() {
         <div className="wu-res">
           <b>{res.correct ? CHEERS[(done + run) % CHEERS.length] : "Not quite. It’ll come back for review. 🔁"}</b>
           <p className="small"><Md text={res.explanation} /></p>
-          <div className="row" style={{ gap: 8, alignItems: "center" }}>
-            <button className="primary" style={{ marginTop: 4 }} onClick={() => load(seen)}>{done >= 5 ? "One more" : "Next question"}<Icon name="arrow" /></button>
-            {next && <Link to={next.to} className="ghost" style={{ marginTop: 4 }}>Then: {next.label}</Link>}
+          <div className="row gap-8 items-center">
+            <button className="primary mt-4" onClick={() => load(seen)}>{done >= 5 ? "One more" : "Next question"}<Icon name="arrow" /></button>
+            {next && <Link to={next.to} className="ghost mt-4">Then: {next.label}</Link>}
           </div>
         </div>
       )}

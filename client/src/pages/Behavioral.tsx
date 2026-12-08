@@ -43,8 +43,8 @@ export function BehavioralPage() {
         <StoryForm story={edit} themes={data.themes} guide={data.starGuide} onDone={() => { setEdit(null); reload(); }} />
       ) : (
         <>
-          <button className="primary" style={{ width: "100%" }} onClick={() => setEdit(EMPTY)}><Icon name="notes" />New story</button>
-          <div className="list" style={{ marginTop: 12 }}>
+          <button className="primary w-full" onClick={() => setEdit(EMPTY)}><Icon name="notes" />New story</button>
+          <div className="list mt-12">
             {data.stories.length === 0 && <p className="muted small">No stories yet. Start with your proudest project, a failure you learned from, and a disagreement you resolved.</p>}
             {data.stories.map((s) => (
               <button key={s.id} className="listrow" onClick={() => setEdit(s)}>
@@ -138,10 +138,10 @@ function StoryForm({ story, themes, guide, onDone }: { story: Story; themes: Dat
       {field("task", "Task", 2)}
       {field("action", "Action (what YOU did)", 6)}
       {field("result", "Result (numbers)", 3)}
-      <div className="row" style={{ gap: 8 }}>
+      <div className="row gap-8">
         <button className="primary">Save</button>
         <button type="button" className="ghost" onClick={onDone}>Cancel</button>
-        {s.id ? <button type="button" className="iconbtn danger" onClick={remove} style={{ marginTop: 16 }}>Delete</button> : null}
+        {s.id ? <button type="button" className="iconbtn danger mt-16" onClick={remove}>Delete</button> : null}
       </div>
     </form>
   );

@@ -39,7 +39,7 @@ export function AuthPage() {
         {mode === "register" && <p className="muted small">At least 8 characters.</p>}
         {error && <p className="err">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? "…" : mode === "login" ? "Sign in" : "Create account"}</button>
-        <p className="small muted" style={{ marginTop: 16 }}>
+        <p className="small muted mt-16">
           {mode === "login" ? "New here? " : "Already have an account? "}
           <button type="button" className="switch" onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(null); }}>
             {mode === "login" ? "Create an account" : "Sign in"}

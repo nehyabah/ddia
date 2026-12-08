@@ -93,24 +93,24 @@ export function CodingPlay() {
   return (
     <>
       <Link to="/coding" className="back"><Icon name="back" />Coding</Link>
-      <div className="chips" style={{ marginBottom: 6 }}><span className={`chip lvl ${data.level}`}>{data.level}</span><span className="chip">{data.topic}</span>{data.solved && <span className="done-tag"><Icon name="check" size={11} />Solved</span>}</div>
+      <div className="chips mb-6"><span className={`chip lvl ${data.level}`}>{data.level}</span><span className="chip">{data.topic}</span>{data.solved && <span className="done-tag"><Icon name="check" size={11} />Solved</span>}</div>
       <h2>{data.title}</h2>
-      {data.review && <div className="coach-tip" style={{ marginBottom: 12 }}><b>Review</b><span>You solved this before. Re-solve it from scratch without looking: passing pushes the next review further out.</span></div>}
+      {data.review && <div className="coach-tip mb-12"><b>Review</b><span>You solved this before. Re-solve it from scratch without looking: passing pushes the next review further out.</span></div>}
       <section className="panel"><Prose text={data.prompt} /></section>
       <Assistant kind="coding" id={data.id} files={[{ path: "solution.ts", code: code.js }]} />
 
       <Editor value={code.js} onChange={(v) => setCode({ js: v })} rows={16} />
-      <div className="row" style={{ gap: 8, alignItems: "center" }}>
+      <div className="row gap-8 items-center">
         <button className="primary" onClick={runTests} disabled={busy}>{busy ? "Running…" : "Run tests"}</button>
         <button className="ghost" onClick={() => setCode({ js: data.starter.js })}>Reset</button>
         {hints < data.hints.length && <button className="ghost" onClick={() => setHints(hints + 1)}><Icon name="bulb" />Hint {hints + 1}</button>}
       </div>
-      {hints > 0 && <div className="coach-tip" style={{ marginTop: 12 }}><b>Hints</b>{data.hints.slice(0, hints).map((h, i) => <span key={i}>{i + 1}. {h}</span>)}</div>}
+      {hints > 0 && <div className="coach-tip mt-12"><b>Hints</b>{data.hints.slice(0, hints).map((h, i) => <span key={i}>{i + 1}. {h}</span>)}</div>}
       {err && <p className="err">{err}</p>}
 
       {run && (
         <section className="panel testres">
-          <h3 style={{ marginTop: 0 }}>{passed === run.results.length ? "All tests passed" : `${passed}/${run.results.length} tests passed`}</h3>
+          <h3 className="mt-0">{passed === run.results.length ? "All tests passed" : `${passed}/${run.results.length} tests passed`}</h3>
           {run.results.map((t) => (
             <div key={t.name} className={`tr ${t.ok ? "ok" : "bad"}`}>
               <span className="tr-i"><Icon name={t.ok ? "check" : "x"} size={14} /></span>
@@ -128,7 +128,7 @@ export function CodingPlay() {
           <pre className="code prosecode">{data.solution.js}</pre>
         </details>
       )}
-      {next && <button className="ghost" style={{ width: "100%" }} onClick={() => nav(`/coding/${next.id}`)}>Next: {next.title}<Icon name="arrow" /></button>}
+      {next && <button className="ghost w-full" onClick={() => nav(`/coding/${next.id}`)}>Next: {next.title}<Icon name="arrow" /></button>}
     </>
   );
 }

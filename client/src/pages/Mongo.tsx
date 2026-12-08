@@ -82,7 +82,7 @@ export function MongoPlay() {
   return (
     <>
       <Link to="/mongo" className="back"><Icon name="back" />MongoDB lab</Link>
-      <div className="chips" style={{ marginBottom: 6 }}><span className={`chip lvl ${data.level}`}>{data.level}</span><span className="chip">{data.topic}</span>{data.solved && <span className="done-tag"><Icon name="check" size={11} />Solved</span>}</div>
+      <div className="chips mb-6"><span className={`chip lvl ${data.level}`}>{data.level}</span><span className="chip">{data.topic}</span>{data.solved && <span className="done-tag"><Icon name="check" size={11} />Solved</span>}</div>
       <h2>{data.title}</h2>
       <section className="panel"><Prose text={data.prompt} />
         {data.collection && <button className="linkbtn" onClick={() => setShowData(!showData)}>{showData ? "Hide" : "Show"} the <code className="ic">{data.collection}</code> collection ({sample.length} docs)</button>}
@@ -102,23 +102,23 @@ export function MongoPlay() {
           <Editor value={text} onChange={setText} rows={10} />
         </>
       )}
-      <div className="row" style={{ gap: 8 }}>
+      <div className="row gap-8">
         {data.kind !== "choice" && <button className="ghost" onClick={runQuery} disabled={busy}>Run</button>}
         <button className="primary" onClick={submit} disabled={busy || (data.kind === "choice" && choice == null)}>Check</button>
         {data.hints.length > 0 && <details className="hintd"><summary>Hint</summary><ul className="tidy small">{data.hints.map((h, i) => <li key={i}>{h}</li>)}</ul></details>}
       </div>
 
       {out && !out.ok && <pre className="console err">{out.error}</pre>}
-      {out?.ok && <section className="panel"><div className="steplabel" style={{ marginTop: 0 }}><span>Output</span><span className="n">{out.output!.length} docs{data.expectedCount != null ? ` · expected ${data.expectedCount}` : ""}</span></div>
+      {out?.ok && <section className="panel"><div className="steplabel mt-0"><span>Output</span><span className="n">{out.output!.length} docs{data.expectedCount != null ? ` · expected ${data.expectedCount}` : ""}</span></div>
         <pre className="code prosecode small-code">{JSON.stringify(out.output!.slice(0, 20), null, 2)}{out.output!.length > 20 ? "\n…" : ""}</pre></section>}
       {check && (
         <div className={`explain ${check.ok ? "ok" : "bad"}`}>
           <b>{check.ok ? "Correct." : check.attempts >= 3 ? "Not quite. Here is the answer." : `Not quite${check.expectedCount != null ? ` (expected ${check.expectedCount} docs)` : ""}. Try again.`}</b>
-          {check.explanation && <p className="small" style={{ margin: "6px 0 0" }}>{check.explanation}</p>}
+          {check.explanation && <p className="small mt-6 mx-0 mb-0">{check.explanation}</p>}
           {check.solution != null && data.kind !== "choice" && <pre className="code prosecode small-code">{JSON.stringify(check.solution, null, 2)}</pre>}
         </div>
       )}
-      {next && <button className="ghost" style={{ width: "100%" }} onClick={() => nav(`/mongo/${next.id}`)}>Next: {next.title}<Icon name="arrow" /></button>}
+      {next && <button className="ghost w-full" onClick={() => nav(`/mongo/${next.id}`)}>Next: {next.title}<Icon name="arrow" /></button>}
     </>
   );
 }

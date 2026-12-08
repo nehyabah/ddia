@@ -106,7 +106,7 @@ export function RepoPlay() {
   return (
     <>
       <Link to="/repos" className="back"><Icon name="back" />Repository challenges</Link>
-      <div className="chips" style={{ marginBottom: 6 }}><span className="chip">{data.categoryLabel}</span><span className={`chip lvl ${data.level}`}>{data.level}</span>
+      <div className="chips mb-6"><span className="chip">{data.categoryLabel}</span><span className={`chip lvl ${data.level}`}>{data.level}</span>
         <span className={`chip ${elapsed > data.timebox ? "over" : ""}`}>{elapsed}/{data.timebox} min</span>{data.solved && <span className="done-tag"><Icon name="check" size={11} />Accepted</span>}</div>
       <h2>{data.title}</h2>
       <div className="seg">
@@ -114,7 +114,7 @@ export function RepoPlay() {
       </div>
 
       <Assistant kind="repo" id={data.id} files={[...data.docs.map((d) => ({ path: d.path, code: d.body })), ...files]} />
-      {tab === "issue" && <section className="panel"><Prose text={data.issue} /><p className="small muted" style={{ marginBottom: 0 }}>{data.docs.length} docs and {data.files.length} code files in this repository. {data.visibleTests.length} visible tests; {data.hiddenCount} hidden acceptance tests on submit.</p></section>}
+      {tab === "issue" && <section className="panel"><Prose text={data.issue} /><p className="small muted mb-0">{data.docs.length} docs and {data.files.length} code files in this repository. {data.visibleTests.length} visible tests; {data.hiddenCount} hidden acceptance tests on submit.</p></section>}
 
       {tab === "files" && (
         <>
@@ -126,7 +126,7 @@ export function RepoPlay() {
             })}
           </div>
           <div className="row" style={{ gap: 8, margin: "-4px 0 10px" }}>
-            <button className="ghost" style={{ marginTop: 0 }} onClick={() => {
+            <button className="ghost mt-0" onClick={() => {
               const p = prompt("New file path (e.g. src/coupons.js)")?.trim();
               if (!p) return;
               if (files.some((x) => x.path === p) || data.docs.some((d) => d.path === p)) { toast("A file with that path already exists."); return; }
@@ -134,21 +134,21 @@ export function RepoPlay() {
               const at = Math.max(0, files.length - 1);
               setFiles([...files.slice(0, at), { path: p, code: "" }, ...files.slice(at)]); setOpen(p);
             }}><Icon name="notes" />New file</button>
-            {file && !data.original.some((o) => o.path === file.path) && <button className="ghost" style={{ marginTop: 0 }} onClick={() => { if (confirm(`Delete ${file.path}?`)) { setFiles(files.filter((x) => x.path !== file.path)); setOpen(files[0]?.path ?? ""); } }}>Delete file</button>}
+            {file && !data.original.some((o) => o.path === file.path) && <button className="ghost mt-0" onClick={() => { if (confirm(`Delete ${file.path}?`)) { setFiles(files.filter((x) => x.path !== file.path)); setOpen(files[0]?.path ?? ""); } }}>Delete file</button>}
           </div>
-          {doc && <section className="panel docview"><div className="steplabel" style={{ marginTop: 0 }}><span>{doc.path}</span></div>{/\.md$/.test(doc.path) ? <Prose text={doc.body} /> : <pre className="code prosecode small-code">{doc.body}</pre>}</section>}
+          {doc && <section className="panel docview"><div className="steplabel mt-0"><span>{doc.path}</span></div>{/\.md$/.test(doc.path) ? <Prose text={doc.body} /> : <pre className="code prosecode small-code">{doc.body}</pre>}</section>}
           {file && (<>
             <Editor value={file.code} onChange={(v) => setFiles(files.map((f) => (f.path === file.path ? { ...f, code: v } : f)))} rows={20} />
             {changed.includes(file) && <button className="linkbtn" onClick={() => setFiles(files.map((f) => (f.path === file.path ? data.original.find((o) => o.path === f.path)! : f)))}>Revert this file</button>}
           </>)}
-          <button className="primary" style={{ width: "100%" }} onClick={runVisible} disabled={busy}>{busy ? "Running…" : "Run visible tests"}</button>
+          <button className="primary w-full" onClick={runVisible} disabled={busy}>{busy ? "Running…" : "Run visible tests"}</button>
         </>
       )}
 
       {tab === "tests" && (
         <>
           <TestList title="Visible tests" tests={data.visibleTests} run={vis} />
-          <button className="primary" style={{ width: "100%" }} onClick={runVisible} disabled={busy}>{busy ? "Running…" : "Run visible tests"}</button>
+          <button className="primary w-full" onClick={runVisible} disabled={busy}>{busy ? "Running…" : "Run visible tests"}</button>
           {data.hiddenTests && <p className="small muted">Hidden acceptance tests are now visible under Submit.</p>}
         </>
       )}
@@ -156,11 +156,11 @@ export function RepoPlay() {
       {tab === "submit" && (
         <>
           <section className="panel">
-            <h3 style={{ marginTop: 0 }}>Change summary</h3>
+            <h3 className="mt-0">Change summary</h3>
             <p className="small muted">As you would write a PR description: what you changed and why, assumptions you made, edge cases you handled, how you verified it, and any trade-offs. This is reviewed against a rubric; passing tests alone isn’t the whole score.</p>
             <textarea className="field" rows={8} value={writeup} onChange={(e) => setWriteup(e.target.value)} placeholder={"What changed:\nWhy:\nAssumptions:\nEdge cases:\nVerification:\nTrade-offs:"} />
             <p className="small muted">{changed.length} file{changed.length === 1 ? "" : "s"} changed: {changed.map((f) => f.path).join(", ") || "none yet"}.</p>
-            <button className="primary" style={{ width: "100%" }} onClick={submit} disabled={busy || !changed.length}>{busy ? "Running acceptance tests…" : data.submits ? "Resubmit for acceptance" : "Submit for acceptance"}</button>
+            <button className="primary w-full" onClick={submit} disabled={busy || !changed.length}>{busy ? "Running acceptance tests…" : data.submits ? "Resubmit for acceptance" : "Submit for acceptance"}</button>
           </section>
           {acc && <><TestList title="Visible tests" tests={data.visibleTests} run={acc.visible} /><TestList title="Hidden acceptance tests" tests={acc.hiddenTests} run={acc.hidden} /></>}
           {data.solved && writeup.trim().length >= 40 && <GradeBox kind="repo" id={data.id} answer={reviewText} onAnswer={() => {}} hideInput title="Change review (rubric)" />}
@@ -183,7 +183,7 @@ function TestList({ title, tests, run }: { title: string; tests: Test[]; run: Ru
   const passed = run?.results.filter((x) => x.ok).length ?? 0;
   return (
     <section className="panel testres">
-      <h3 style={{ marginTop: 0 }}>{title}{run ? `: ${passed}/${run.results.length}` : ` (${tests.length})`}</h3>
+      <h3 className="mt-0">{title}{run ? `: ${passed}/${run.results.length}` : ` (${tests.length})`}</h3>
       {tests.map((t, i) => {
         const r = run?.results[i];
         return (

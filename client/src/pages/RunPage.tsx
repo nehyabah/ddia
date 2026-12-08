@@ -97,7 +97,7 @@ export function RunPage({ mode }: { mode: RunMode }) {
       <div className="qcard summary">
         <div className={`trophy ${s.correct === s.answered ? "" : "cool"}`}><Icon name={s.correct === s.answered ? "trophy" : "sparkle"} /></div>
         <span className="bignum">{s.correct}/{s.answered}</span>
-        <p className="qtext" style={{ marginTop: 10 }}>{s.message}</p>
+        <p className="qtext mt-10">{s.message}</p>
         <p className="muted">+{s.xp} XP this run{s.bonus ? ` (incl. +${s.bonus} bonus)` : ""}{s.mastery != null ? ` · node health now ${s.mastery}%` : ""}</p>
         <div className="row">
           <button className="primary" onClick={() => { refresh(); setAttempt((a) => a + 1); }}>
