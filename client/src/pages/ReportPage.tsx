@@ -45,7 +45,6 @@ export function ReportPage() {
         <div className="kpi"><div className="v">{fmtMin(t.activeMinutes)} {tr(tA)}</div><div className="l">active on the platform</div></div>
         <div className="kpi"><div className="v">{t.xp} {tr(tX)}</div><div className="l">XP earned</div></div>
         <div className="kpi"><div className="v">{t.questions}</div><div className="l">DDIA answers{t.questionAccuracy != null ? ` · ${t.questionAccuracy}% right` : ""}</div></div>
-        <div className="kpi"><div className="v">{t.puzzlesSolved}</div><div className="l">systems puzzles solved</div></div>
         <div className="kpi"><div className="v">{t.aiAvg != null ? `${t.aiAvg}/10` : "–"}</div><div className="l">avg written answer · {t.aiPassed}/{t.aiGraded} passed</div></div>
         <div className="kpi"><div className="v">{t.cardsRead}</div><div className="l">concept cards read</div></div>
         <div className="kpi"><div className="v">{t.streak}</div><div className="l">day streak · best {t.bestStreak}</div></div>

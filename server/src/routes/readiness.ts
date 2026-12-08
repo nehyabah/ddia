@@ -6,29 +6,23 @@ import { chapterLocks } from "./study.js";
 /**
  * Interview readiness, computed from everything the user has done.
  *
- * Each competency area pulls items from the DDIA chapters and systems puzzles
+ * Each competency area pulls items from the DDIA chapters
  * that belong to it, then scores five signals (all 0..1):
  *   knowledge   – spaced-repetition strength of the area's questions (box 3+ = solid; a miss drops it)
  *   accuracy    – recent quiz accuracy (last 30 days, smoothed so 2/2 is not "100%")
- *   practice    – puzzles solved (first-try or retry; revealed counts little)
  *   explanation – best written-answer review score per item, averaged
  *   coverage    – share of the area's items you have touched at all
  * Untouched work counts as 0, so the score only rises with real evidence.
  * Areas not practised for 14+ days decay gently (memory fades; up to -30%).
  */
 
-type Area = { id: string; label: string; weight: number; chapters: number[]; puzzleTopics?: string[]; puzzleTracks?: string[] };
+type Area = { id: string; label: string; weight: number; chapters: number[] };
 
 const AREAS: Area[] = [
-  { id: "concurrency", label: "Concurrency & multithreading", weight: 1.2, chapters: [], puzzleTracks: ["concurrency"] },
-  { id: "consistency", label: "Transactions & consistency", weight: 1.2, chapters: [7, 9, 17],
-    puzzleTopics: ["distributed:Consistency", "distributed:Causal consistency", "distributed:Transactions", "distributed:CAP", "distributed:Conflict resolution", "distributed:Logical clocks", "distributed:Anti-entropy", "resilience:MongoDB transactions"] },
-  { id: "replication", label: "Replication & failover", weight: 1.1, chapters: [5, 14],
-    puzzleTopics: ["distributed:Replication", "distributed:Leader election", "distributed:Split brain", "distributed:Failure detection", "distributed:Quorums"] },
-  { id: "sharding", label: "Partitioning & sharding", weight: 1.1, chapters: [6, 15], puzzleTopics: ["distributed:Sharding", "distributed:Consistent hashing"] },
-  { id: "resilience", label: "Rate limits, retries & resilience", weight: 1.0, chapters: [],
-    puzzleTopics: ["resilience:Rate limiting", "resilience:Retries", "resilience:MongoDB retryable writes", "resilience:Circuit breaker", "resilience:Bulkheads", "resilience:Idempotency", "resilience:Delivery semantics", "resilience:Timeouts & deadlines", "resilience:Load shedding"] },
-  { id: "distributed", label: "Distributed systems & streaming", weight: 1.0, chapters: [8, 10, 11, 12], puzzleTopics: ["distributed:Messaging", "distributed:Outbox & change streams"] },
+  { id: "consistency", label: "Transactions & consistency", weight: 1.2, chapters: [7, 9, 17] },
+  { id: "replication", label: "Replication & failover", weight: 1.1, chapters: [5, 14] },
+  { id: "sharding", label: "Partitioning & sharding", weight: 1.1, chapters: [6, 15] },
+  { id: "distributed", label: "Distributed systems & streaming", weight: 1.0, chapters: [8, 10, 11, 12] },
   { id: "storage", label: "Storage, indexes & query planning", weight: 1.0, chapters: [3, 16] },
   { id: "modeling", label: "Data modelling & encoding", weight: 0.9, chapters: [1, 2, 4, 18] },
   { id: "mongodb", label: "MongoDB core", weight: 0.9, chapters: [13] },
@@ -52,26 +46,20 @@ export function computeReadiness(u: number, company?: string) {
   const att = db.prepare(`SELECT q.chapter_id ch, a.correct, a.created_at t FROM attempts a JOIN questions q ON q.id = a.question_id WHERE a.user_id = ?`).all(u) as { ch: number; correct: number; t: number }[];
   const cards = db.prepare(`SELECT id, chapter_id ch FROM cards`).all() as { id: number; ch: number }[];
   const drills = db.prepare(`SELECT id, chapter_id ch FROM drills`).all() as { id: number; ch: number }[];
-  const pz = db.prepare(`SELECT p.id, p.track, p.topic, pp.attempts, pp.solved, pp.revealed, pp.best_score, pp.solved_day FROM puzzles p
-    LEFT JOIN puzzle_progress pp ON pp.puzzle_id = p.id AND pp.user_id = ?`).all(u) as {
-      id: string; track: string; topic: string; attempts: number | null; solved: number | null; revealed: number | null; best_score: number | null; solved_day: string | null }[];
   const grades = db.prepare(`SELECT kind, ref_id ref, MAX(score) best, MAX(created_at) t FROM ai_grades WHERE user_id = ? GROUP BY kind, ref_id`).all(u) as { kind: string; ref: string; best: number; t: number }[];
 
   const cardCh = new Map(cards.map((c) => [String(c.id), c.ch]));
   const drillCh = new Map(drills.map((d) => [String(d.id), d.ch]));
-  const pzKey = new Map(pz.map((p) => [p.id, `${p.track}:${p.topic}`]));
 
   const inArea = (a: Area) => {
     const chs = new Set(a.chapters);
-    const pzOk = (track: string, topic: string) => !!a.puzzleTracks?.includes(track) || !!a.puzzleTopics?.includes(`${track}:${topic}`);
-    return { chs, pzOk };
+    return { chs };
   };
 
   const locks = chapterLocks(u);
   const areas = AREAS.map((a) => {
-    const { chs, pzOk } = inArea(a);
+    const { chs } = inArea(a);
     const aq = qs.filter((q) => chs.has(q.ch));
-    const ap = pz.filter((p) => pzOk(p.track, p.topic));
 
     // knowledge: SRS strength of questions
     const kItems: (number | null)[] = aq.map((q) => q.box);
@@ -83,20 +71,18 @@ export function computeReadiness(u: number, company?: string) {
     const hasAcc = aq.length > 0;
     const accuracy = !hasAcc ? null : n === 0 ? 0 : ((c + 2) / (n + 4)) * Math.min(1, n / 10 + 0.5);
 
-    // practice: puzzles (solved=1, solved after reveal=.3)
-    const pItems: number[] = ap.map((p) => (p.solved ? (p.revealed ? 0.3 : 1) : 0));
-    const practice = pItems.length ? pItems.reduce((s, x) => s + x, 0) / pItems.length : null;
+    // practice: hands-on work is scored in its own areas (coding, design, MongoDB lab)
+    const practice = null;
 
     // explanation: best review score per item; untried gradable items count against you, softly (cap expectation at 8 items)
     const g = grades.filter((x) =>
-      (x.kind === "card" && chs.has(cardCh.get(x.ref) ?? -1)) || (x.kind === "drill" && chs.has(drillCh.get(x.ref) ?? -1)) ||
-      (x.kind === "puzzle" && pzOk(...(pzKey.get(x.ref) ?? ":").split(":") as [string, string])));
-    const expect = Math.max(3, Math.min(8, Math.ceil((aq.length + ap.length) / 12)));
+      (x.kind === "card" && chs.has(cardCh.get(x.ref) ?? -1)) || (x.kind === "drill" && chs.has(drillCh.get(x.ref) ?? -1)));
+    const expect = Math.max(3, Math.min(8, Math.ceil(aq.length / 12)));
     const explanation = g.length ? g.reduce((s, x) => s + x.best / 10, 0) / Math.max(g.length, Math.min(expect, g.length + 2)) : 0;
 
     // coverage: touched items / all items
-    const total = aq.length + ap.length;
-    const touched = aq.filter((q) => q.box != null).length + ap.filter((p) => (p.attempts ?? 0) > 0 || p.solved).length;
+    const total = aq.length;
+    const touched = aq.filter((q) => q.box != null).length;
     const coverage = total ? touched / total : 0;
 
     const signals = { knowledge, accuracy, practice, explanation, coverage };
@@ -110,7 +96,7 @@ export function computeReadiness(u: number, company?: string) {
     const decay = idleDays == null || idleDays <= 14 ? 1 : Math.max(0.7, 1 - (idleDays - 14) / 60);
     raw *= decay;
 
-    const evidence = att.filter((x) => chs.has(x.ch)).length + g.length + ap.reduce((s, p) => s + (p.attempts ?? 0), 0);
+    const evidence = att.filter((x) => chs.has(x.ch)).length + g.length;
     const confidence = evidence >= 60 ? "high" : evidence >= 15 ? "medium" : "low";
     const score = Math.round(raw * 100);
 
@@ -124,7 +110,7 @@ export function computeReadiness(u: number, company?: string) {
       id: a.id, label: a.label, weight: a.weight, score, band: band(score), confidence, evidence,
       idleDays: idleDays == null ? null : Math.floor(idleDays), decayed: decay < 1,
       signals: { knowledge: pct(knowledge), accuracy: pct(accuracy), practice: pct(practice), explanation: pct(explanation), coverage: pct(coverage) },
-      items: { questions: aq.length, puzzles: ap.length },
+      items: { questions: aq.length },
       weakest, action,
     };
   });
@@ -143,7 +129,7 @@ export function computeReadiness(u: number, company?: string) {
     const s = scoreOf(sig, lastTs);
     const weakest = (Object.entries(sig).filter(([, v]) => v != null) as [keyof typeof W, number][]).sort((x, y) => x[1] - y[1])[0]?.[0];
     return { id, label, weight, score: s.score, band: band(s.score), confidence: (evidence >= 30 ? "high" : evidence >= 8 ? "medium" : "low") as "high" | "medium" | "low", evidence,
-      idleDays: s.idleDays, decayed: s.decayed, items: items as { questions: number; puzzles: number },
+      idleDays: s.idleDays, decayed: s.decayed, items: items as { questions: number },
       signals: { knowledge: pctS(sig.knowledge), accuracy: pctS(sig.accuracy), practice: pctS(sig.practice), explanation: pctS(sig.explanation), coverage: pctS(sig.coverage) },
       weakest, action };
   };
@@ -160,7 +146,7 @@ export function computeReadiness(u: number, company?: string) {
       coverage: prompts.size / nDesign,
     };
     sig.practice = Math.min(1, sig.practice!);
-    areas.push(extra("design", "System design", 1.2, sig, Math.max(0, ...rows.map((r) => r.updated_at)), graded.length * 3, { label: "Practise a design", to: "/design" }, { questions: nDesign, puzzles: 0 }));
+    areas.push(extra("design", "System design", 1.2, sig, Math.max(0, ...rows.map((r) => r.updated_at)), graded.length * 3, { label: "Practise a design", to: "/design" }, { questions: nDesign }));
   }
   if (nCoding) {
     const rows = db.prepare("SELECT solved, first_try, attempts, best_passed, total, updated_at FROM coding_progress WHERE user_id = ?").all(u) as { solved: number; first_try: number; attempts: number; best_passed: number; total: number; updated_at: number }[];
@@ -173,7 +159,7 @@ export function computeReadiness(u: number, company?: string) {
       explanation: null,
       coverage: tried.length / nCoding,
     };
-    areas.push(extra("coding", "Coding (data structures & algorithms)", 1.0, sig, Math.max(0, ...rows.map((r) => r.updated_at)), rows.reduce((s, r) => s + r.attempts, 0), { label: "Solve a problem", to: "/coding" }, { questions: nCoding, puzzles: 0 }));
+    areas.push(extra("coding", "Coding (data structures & algorithms)", 1.0, sig, Math.max(0, ...rows.map((r) => r.updated_at)), rows.reduce((s, r) => s + r.attempts, 0), { label: "Solve a problem", to: "/coding" }, { questions: nCoding }));
   }
   if (nBeh) {
     const stories = db.prepare("SELECT themes, best_score, updated_at FROM stories WHERE user_id = ?").all(u) as { themes: string; best_score: number | null; updated_at: number }[];
@@ -187,7 +173,7 @@ export function computeReadiness(u: number, company?: string) {
       explanation: sg.length ? sg.reduce((s, x) => s + x.s / 10, 0) / Math.max(sg.length, 4) : 0,
       coverage: Math.min(1, (themesOk.size / nThemes) * 0.6 + (links.length / nBeh) * 0.4),
     };
-    areas.push(extra("behavioral", "Behavioural & leadership", 0.9, sig, Math.max(0, ...stories.map((s) => s.updated_at), ...sg.map((x) => x.t)), stories.length * 2 + sg.length * 3, { label: "Work on your stories", to: "/behavioral" }, { questions: nBeh, puzzles: 0 }));
+    areas.push(extra("behavioral", "Behavioural & leadership", 0.9, sig, Math.max(0, ...stories.map((s) => s.updated_at), ...sg.map((x) => x.t)), stories.length * 2 + sg.length * 3, { label: "Work on your stories", to: "/behavioral" }, { questions: nBeh }));
   }
   if (content.mongo.length) {
     const m = areas.find((a) => a.id === "mongodb");
@@ -254,23 +240,18 @@ function band(s: number) {
 }
 
 function nextAction(a: Area, weakest: string | undefined, ch: number | undefined): { label: string; to: string } {
-  const puzzleTrack = a.puzzleTracks?.[0] ?? a.puzzleTopics?.[0]?.split(":")[0];
   switch (weakest) {
     case "knowledge": case "coverage":
       if (ch) return { label: "Study the chapter", to: `/chapter/${ch}` };
-      if (puzzleTrack) return { label: "Start the puzzles", to: `/puzzles/play?track=${puzzleTrack}` };
       break;
     case "accuracy":
       if (ch) return { label: "Take a quiz", to: `/chapter/${ch}/quiz` };
-      if (puzzleTrack) return { label: "Solve puzzles", to: `/puzzles/play?track=${puzzleTrack}` };
       break;
     case "practice":
-      if (puzzleTrack) return { label: "Solve puzzles", to: `/puzzles/play?track=${puzzleTrack}` };
       if (ch) return { label: "Take a quiz", to: `/chapter/${ch}/quiz` };
       break;
     case "explanation":
       if (ch) return { label: "Practise explaining", to: `/chapter/${ch}/drill` };
-      if (puzzleTrack) return { label: "Explain-it puzzles", to: `/puzzles/play?track=${puzzleTrack}` };
       break;
   }
   return { label: "Review due items", to: "/review" };

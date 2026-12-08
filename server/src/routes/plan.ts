@@ -4,7 +4,6 @@ import { HttpError } from "../http.js";
 import { addXP, dueCount, localDay } from "../progress.js";
 import { computeReadiness } from "./readiness.js";
 import { content } from "./prep.js";
-import { getPuzzle } from "./puzzles.js";
 import { nextInterview } from "./career.js";
 import { codingDue } from "./prep.js";
 import { chapterLocks } from "./study.js";
@@ -74,7 +73,6 @@ function todayCounts(u: number) {
   return {
     reviews: one("SELECT COUNT(*) n FROM attempts WHERE user_id = ? AND day = ? AND mode = 'review'", day),
     quiz: (chs: number[]) => chs.length ? one(`SELECT COUNT(*) n FROM attempts a JOIN questions q ON q.id = a.question_id WHERE a.user_id = ? AND a.day = ? AND q.chapter_id IN (${chs.map(Number).join(",")})`, day) : 0,
-    puzzles: (track?: string) => one(`SELECT COUNT(*) n FROM puzzle_progress pp JOIN puzzles p ON p.id = pp.puzzle_id WHERE pp.user_id = ? AND pp.solved_day = ?${track ? " AND p.track = ?" : ""}`, ...(track ? [day, track] : [day])),
     design: one("SELECT COUNT(*) n FROM ai_grades WHERE user_id = ? AND day = ? AND kind = 'design'", day),
     coding: one("SELECT COUNT(*) n FROM coding_progress WHERE user_id = ? AND solved_day = ?", day),
     story: one("SELECT COUNT(*) n FROM ai_grades WHERE user_id = ? AND day = ? AND kind = 'story'", day),
@@ -163,10 +161,10 @@ export function buildPlan(u: number) {
 plan.get("/plan", (req, res) => res.json(buildPlan(req.userId!)));
 
 /* ---------- mock interview ---------- */
-type MockItem = { kind: "card" | "puzzle" | "design" | "story"; id: string; title: string; question: string; minutes: number };
+type MockItem = { kind: "card" | "drill" | "design" | "story"; id: string; title: string; question: string; minutes: number };
 const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 
-function composeMock(u: number): MockItem[] {
+export function composeMock(u: number): MockItem[] {
   const r = computeReadiness(u);
   const items: MockItem[] = [];
   // 1) theory: a card from a weak DDIA chapter that is unlocked/started (fallback: any chapter 1-9)
@@ -176,10 +174,10 @@ function composeMock(u: number): MockItem[] {
   const ch = weakCh[0] ?? pick(openChs.length ? openChs : [1]);
   const card = db.prepare("SELECT k.id, k.title, c.title chapter FROM cards k JOIN chapters c ON c.id = k.chapter_id WHERE k.chapter_id = ? ORDER BY RANDOM() LIMIT 1").get(ch) as { id: number; title: string; chapter: string } | undefined;
   if (card) items.push({ kind: "card", id: String(card.id), title: card.title, question: `Explain "${card.title}" (${card.chapter}) as you would to an interviewer.`, minutes: 8 });
-  // 2) theory puzzle: concurrency / resilience / distributed
-  const tp = db.prepare("SELECT id FROM puzzles ORDER BY RANDOM()").all() as { id: string }[];
-  const theory = tp.map((x) => getPuzzle(x.id)).find((p) => p.kind === "theory");
-  if (theory) items.push({ kind: "puzzle", id: theory.id, title: theory.title, question: `${theory.prompt}\n\n${(theory as { question?: string }).question ?? ""}`.trim(), minutes: 8 });
+  // 2) explain-it drill from an open distributed-systems chapter (replication, partitioning, transactions, faults, consensus)
+  const distCh = [5, 6, 7, 8, 9].filter((c) => openChs.includes(c) && c !== ch);
+  const drill = db.prepare(`SELECT d.id, d.prompt FROM drills d WHERE d.chapter_id IN (${(distCh.length ? distCh : openChs.filter((c) => c !== ch)).map(Number).join(",") || "0"}) ORDER BY RANDOM() LIMIT 1`).get() as { id: number; prompt: string } | undefined;
+  if (drill) items.push({ kind: "drill", id: String(drill.id), title: "Distributed systems", question: drill.prompt, minutes: 8 });
   // 3) system design section (architecture or failures)
   if (content.design.length) {
     const p = pick(content.design);

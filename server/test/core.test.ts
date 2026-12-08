@@ -12,7 +12,6 @@ process.env.DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ddia-test
 
 const { db, seedContent } = await import("../src/db.js");
 const { levelInfo, schedule, masteryByChapter } = await import("../src/progress.js");
-const { seedPuzzles } = await import("../src/routes/puzzles.js");
 const { content, loadPrep, sameResult } = await import("../src/routes/prep.js");
 const { chapterLocks } = await import("../src/routes/study.js");
 const { computeReadiness } = await import("../src/routes/readiness.js");
@@ -21,7 +20,7 @@ const { summary: commit } = await import("../src/routes/accountability.js");
 const { practical, loadPractical } = await import("../src/routes/prep.js");
 const { Aggregator, Query } = await import("mingo");
 
-seedContent(); seedPuzzles(); loadPrep(); loadPractical();
+seedContent(); loadPrep(); loadPractical();
 const newUser = (name: string) => Number(db.prepare("INSERT INTO users (username, pw_hash) VALUES (?, 'x')").run(name).lastInsertRowid);
 
 test("levels grow by 35% per level", () => {
@@ -319,10 +318,9 @@ test("proficiency: ingesting twice never duplicates evidence", async () => {
 });
 
 test("taxonomy: every content item maps to known skills", async () => {
-  const { SKILL, CHAPTER_SKILLS, puzzleSkills, codingSkills, designSkills } = await import("../src/skills.js");
+  const { SKILL, CHAPTER_SKILLS, codingSkills, designSkills } = await import("../src/skills.js");
   const known = (xs: string[], what: string) => { assert.ok(xs.length > 0, what); for (const x of xs) assert.ok(SKILL.has(x), `${what}: unknown skill ${x}`); };
   for (const { id } of db.prepare("SELECT id FROM chapters").all() as { id: number }[]) known(CHAPTER_SKILLS[id] ?? [], `chapter ${id}`);
-  for (const r of db.prepare("SELECT DISTINCT track, topic FROM puzzles").all() as { track: string; topic: string }[]) known(puzzleSkills(r.track, r.topic), `puzzle ${r.topic}`);
   for (const p of content.coding) known(codingSkills(p as never), `coding ${p.id}`);
   for (const p of content.design) known(designSkills(p.type), `design ${p.id}`);
 });
@@ -521,4 +519,11 @@ test("next step: due reviews first, then this week's least-done goal", async () 
   const r = nextStep(u);
   assert.equal(r.kind, "review");
   assert.equal(r.to, "/review");
+});
+
+test("mock interview: concept, distributed-systems drill, design, behavioural", async () => {
+  const { composeMock } = await import("../src/routes/plan.js");
+  const u = newUser("mock-drill");
+  const kinds = composeMock(u).map((i) => i.kind);
+  assert.deepEqual(kinds, ["card", "drill", "design", "story"]);
 });

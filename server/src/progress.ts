@@ -6,10 +6,6 @@ export const BADGES: Record<string, string> = {
   goal: "Hit the daily goal",
   reviewer: "Cleared the review queue",
   explainer: "Interview‑ready drill answer",
-  puzzler: "Solved a systems puzzle",
-  track_concurrency: "Concurrency track complete",
-  track_resilience: "Rate limits & retries complete",
-  track_distributed: "Distributed systems complete",
 };
 
 /** Days until the next review after a correct answer lands a question in box N. */

@@ -5,8 +5,10 @@ import { z } from "zod";
 import { db } from "../db.js";
 import { BADGES, addXP, localDay } from "../progress.js";
 import { HttpError, int, str } from "../http.js";
-import { PASS_SCORE, getPuzzle, markSolved } from "./puzzles.js";
 import { assertUnlocked } from "./study.js";
+
+/** A written answer at or above this score counts as passed. */
+export const PASS_SCORE = 7;
 import { SPOKEN_NOTE, delivery, readSpoken } from "../delivery.js";
 
 export const ai = Router();
@@ -75,11 +77,6 @@ function reference(kind: string, id: string): { question: string; reference: str
     if (userIdForLock != null) assertUnlocked(userIdForLock, r.chapter_id);
     return { question: r.prompt, reference: "Key points a strong answer covers:\n" + (JSON.parse(r.points) as string[]).map((p) => `- ${p}`).join("\n") };
   }
-  if (kind === "puzzle") {
-    const p = getPuzzle(id);
-    if (p.kind !== "theory") throw new HttpError(400, "Only theory puzzles are graded in writing");
-    return { question: `${p.prompt}\n${p.question}`, reference: "Key points a strong answer covers:\n" + (p.keyPoints ?? []).map((k) => `- ${k}`).join("\n") + `\n\nModel answer: ${p.modelAnswer}` };
-  }
   const ext = EXTRA_REFS.get(kind);
   if (ext) return ext(id, userIdForLock ?? 0);
   throw new HttpError(400, "Unknown kind");
@@ -133,15 +130,10 @@ ai.post("/ai/grade", async (req, res) => {
   result.score = Math.max(0, Math.min(10, Math.round(result.score)));
   db.prepare("INSERT INTO ai_grades (user_id, kind, ref_id, answer, score, result, day, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
     .run(u, kind, id, answer, result.score, JSON.stringify(result), localDay(), Date.now());
-  let xp = result.score * 2;
+  const xp = result.score * 2;
   const badges = addXP(u, xp, `ai:${kind}`);
   const passed = result.score >= PASS_SCORE;
   ON_GRADED.get(kind)?.(u, id, result.score);
-  if (kind === "puzzle" && passed) {
-    const prior = (db.prepare("SELECT COUNT(*) AS n FROM ai_grades WHERE user_id = ? AND kind = 'puzzle' AND ref_id = ?").get(u, id) as { n: number }).n;
-    const r = markSolved(u, getPuzzle(id), prior <= 1, result.score);
-    xp += r.xp; badges.push(...r.badges);
-  }
   res.json({ ...result, delivery: spoken ? delivery(answer, spoken) : null, passed, passScore: PASS_SCORE, xp, newBadges: badges.map((b) => ({ id: b, label: BADGES[b] ?? b })), used: used + 1, limit: DAILY_LIMIT });
 });
 
@@ -152,7 +144,7 @@ ai.get("/ai/history", (req, res) => {
   res.json(rows.map((r) => ({ ...(JSON.parse(r.result) as GradeResult), answer: r.answer, score: r.score, createdAt: r.created_at })));
 });
 
-/** Best AI score so far for one item; drills and theory puzzles unlock "Next" at PASS_SCORE. */
+/** Best AI score so far for one item; drills unlock "Next" at PASS_SCORE. */
 ai.get("/ai/best", (req, res) => {
   const kind = String(req.query.kind ?? ""), id = String(req.query.id ?? "");
   const r = db.prepare("SELECT MAX(score) AS best FROM ai_grades WHERE user_id = ? AND kind = ? AND ref_id = ?").get(req.userId, kind, id) as { best: number | null };

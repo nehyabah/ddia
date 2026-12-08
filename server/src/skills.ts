@@ -112,18 +112,6 @@ export const CHAPTER_SKILLS: Record<number, string[]> = {
 
 const has = (s: string, ...k: string[]) => k.some((x) => s.includes(x));
 
-/** Systems puzzles by track/topic. */
-export function puzzleSkills(track: string, topic: string): string[] {
-  const t = topic.toLowerCase();
-  if (track === "concurrency") return has(t, "future", "completable", "virtual", "executor") ? ["conc.async", "conc.threads"] : t.includes("database") ? ["data.transactions", "conc.threads"] : ["conc.threads"];
-  if (track === "resilience") return has(t, "idempot", "delivery", "retryable") ? ["practical.idempotency", "design.resilience"] : t.includes("transaction") ? ["data.transactions"] : ["design.resilience"];
-  if (has(t, "replication", "leader", "split brain", "failure detection", "quorum")) return ["dist.replication"];
-  if (has(t, "shard", "consistent hashing")) return ["dist.partitioning"];
-  if (has(t, "messaging", "outbox", "change stream")) return ["data.streaming"];
-  if (t.includes("transaction")) return ["data.transactions", "dist.consistency"];
-  return ["dist.consistency"];
-}
-
 /** Coding problems by pattern/topic. Every coding problem also exercises complexity analysis. */
 export function codingSkills(p: { pattern?: string | null; topic?: string; title?: string }): string[] {
   const t = `${p.pattern ?? ""} ${p.topic ?? ""} ${p.title ?? ""}`.toLowerCase();

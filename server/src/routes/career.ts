@@ -225,7 +225,6 @@ function metrics(u: number) {
     designPrompts: safe(() => one(`SELECT COUNT(*) n FROM (SELECT prompt_id FROM design_progress WHERE user_id = ? GROUP BY prompt_id HAVING SUM(best_score >= 7) >= 5)`)),
     practical: safe(() => one("SELECT COUNT(*) n FROM practical_progress WHERE user_id = ? AND solved = 1")),
     mongo: safe(() => one("SELECT COUNT(*) n FROM mongo_progress WHERE user_id = ? AND solved = 1")),
-    puzzles: safe(() => one("SELECT COUNT(*) n FROM puzzle_progress WHERE user_id = ? AND solved = 1")),
     ladder: safe(() => one("SELECT COUNT(*) n FROM ladder_progress WHERE user_id = ? AND solved = 1")),
     prs: safe(() => one("SELECT COUNT(*) n FROM review_progress WHERE user_id = ? AND passed = 1")),
     repos: safe(() => one("SELECT COUNT(*) n FROM repo_progress WHERE user_id = ? AND solved = 1")),
@@ -257,7 +256,6 @@ function months(u: number): Month[] {
   const ch = (ids: number[]): Check => c(`${chRange(ids)} at 80%`, x.chOk(ids), ids.length, `/chapter/${ids.find((id) => x.mastery(id) < 80) ?? ids[ids.length - 1]}`);
   const coding = (n: number) => c("Coding problems solved", x.coding, n, "/coding");
   const est = (n: number) => c("Estimation drills", x.estimation, n, "/estimation");
-  const puzzles = (n: number) => c("Systems puzzles solved", x.puzzles, n, "/puzzles");
   const ladder = (n: number) => c("Debugging ladder rungs", x.ladder, n, "/debug");
   const prs = (n: number) => c("Code reviews passed", x.prs, n, "/pr");
   const design = (n: number) => c("Design prompts passed (5+ sections)", x.designPrompts, n, "/design");
@@ -284,11 +282,11 @@ function months(u: number): Month[] {
       w(3, "Storage & networks", [ch([1, 2, 3]), ch([19]), coding(8), est(4)]),
       w(4, "Lock in the base", [ch([1, 2, 3]), ch([19]), coding(10), est(5), ladder(2)]),
     ] },
-    { n: 2, phase: "Foundations", title: "Storage, replication & OS", target: 30, focus: ["DDIA chapters 4-6", "Networking II & OS", "Puzzles & debugging"], weeks: [
-      w(5, "Encoding", [ch([4]), coding(13), puzzles(3)]),
-      w(6, "Replication", [ch([4, 5]), ch([20]), coding(17), puzzles(7), ladder(4)]),
-      w(7, "Partitioning", [ch([4, 5, 6]), ch([21]), coding(21), puzzles(11), est(9)]),
-      w(8, "Under the hood", [ch([4, 5, 6]), ch([20, 21, 22]), coding(25), puzzles(15), est(12), ladder(6)]),
+    { n: 2, phase: "Foundations", title: "Storage, replication & OS", target: 30, focus: ["DDIA chapters 4-6", "Networking II & OS", "Debugging"], weeks: [
+      w(5, "Encoding", [ch([4]), coding(13), ladder(3)]),
+      w(6, "Replication", [ch([4, 5]), ch([20]), coding(17), ladder(4)]),
+      w(7, "Partitioning", [ch([4, 5, 6]), ch([21]), coding(21), ladder(5), est(9)]),
+      w(8, "Under the hood", [ch([4, 5, 6]), ch([20, 21, 22]), coding(25), est(12), ladder(6)]),
     ] },
     { n: 3, phase: "Depth", title: "Distributed systems & design", target: 45, focus: ["DDIA chapters 7-9", "System design", "Code review"], weeks: [
       w(9, "Transactions", [ch([7]), design(1), coding(28), prs(2)]),
@@ -297,10 +295,10 @@ function months(u: number): Month[] {
       w(12, "Design fluency", [ch([7, 8, 9]), design(4), coding(38), est(20), prs(6), ...mongoCh([13, 14])]),
     ] },
     { n: 4, phase: "Depth", title: "Real codebases & AI-assisted work", target: 60, focus: ["DDIA chapters 10-12", "Practical rounds & repositories", "AI-assisted engineering"], weeks: [
-      w(13, "Batch", [ch([10]), practical(2), repos(1), puzzles(18)]),
+      w(13, "Batch", [ch([10]), practical(2), repos(1), ladder(7)]),
       w(14, "Streams", [ch([10, 11]), practical(3), repos(3), ch([23])]),
       w(15, "Future of data", [ch([10, 11, 12]), practical(5), repos(5), design(6), verify(2)]),
-      w(16, "Ship it", [ch([10, 11, 12]), puzzles(22), practical(6), repos(6), design(8), ch([23, 24]), verify(4)]),
+      w(16, "Ship it", [ch([10, 11, 12]), ladder(8), practical(6), repos(6), design(8), ch([23, 24]), verify(4)]),
     ] },
     { n: 5, phase: "Interview mode", title: "Stories, deep dive & mocks", target: 72, focus: ["Behavioural stories", "Project deep dive", "First mocks"], weeks: [
       w(17, "Your stories", [stories(2), deep(2), mocks(1), compare(3)]),

@@ -75,7 +75,6 @@ export function buildReport(u: number, weeksAgo = 0) {
   const q = db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(correct), 0) AS c FROM attempts WHERE user_id = ? AND day BETWEEN ? AND ?").get(u, from, to) as { n: number; c: number };
   const cardsRead = sum("SELECT COUNT(*) AS v FROM card_progress WHERE user_id = ? AND seen_at BETWEEN ? AND ?", u, from, to);
   const ai = db.prepare("SELECT COUNT(*) AS n, AVG(score) AS avg, SUM(score >= 7) AS passed FROM ai_grades WHERE user_id = ? AND day BETWEEN ? AND ?").get(u, from, to) as { n: number; avg: number | null; passed: number | null };
-  const puzzlesSolved = sum("SELECT COUNT(*) AS v FROM puzzle_progress WHERE user_id = ? AND solved = 1 AND solved_day BETWEEN ? AND ?", u, from, to);
 
   // Chapter progress: current mastery for chapters touched this week.
   const mastery = new Map((db.prepare(`
@@ -146,7 +145,7 @@ export function buildReport(u: number, weeksAgo = 0) {
       xp, prevXp, daysActive: days.filter((d) => (secByDay.get(d) ?? 0) > 0 || (xpByDay.get(d) ?? 0) > 0).length, goalDays,
       questions: q.n, questionAccuracy: q.n ? Math.round((q.c / q.n) * 100) : null,
 
-      cardsRead, puzzlesSolved, aiGraded: ai.n, aiAvg: ai.avg != null ? Math.round(ai.avg * 10) / 10 : null, aiPassed: ai.passed ?? 0,
+      cardsRead, aiGraded: ai.n, aiAvg: ai.avg != null ? Math.round(ai.avg * 10) / 10 : null, aiPassed: ai.passed ?? 0,
       streak: user.streak, bestStreak: user.best_streak, level: levelInfo(user.xp).level, totalXp: user.xp,
     },
     days: days.map((d) => ({ day: d, minutes: Math.round((secByDay.get(d) ?? 0) / 60), xp: xpByDay.get(d) ?? 0 })),
@@ -184,7 +183,7 @@ export function renderReportHtml(r: Report, appUrl: string) {
   <table role="presentation" cellspacing="6" style="width:100%;border-collapse:separate"><tr>
     ${stat(fmtMin(t.activeMinutes), `active time${delta(t.activeMinutes, t.prevActiveMinutes)}`)}${stat(String(t.questions), `DDIA answers${t.questionAccuracy != null ? ` · ${t.questionAccuracy}%` : ""}`)}
   </tr><tr>
-    ${stat(String(t.puzzlesSolved), "puzzles solved")}
+    
   </tr><tr>
     ${stat(String(t.cardsRead), "cards read")}${stat(t.aiAvg != null ? `${t.aiAvg}/10` : "–", `avg AI grade · ${t.aiPassed}/${t.aiGraded} passed`)}
   </tr></table>

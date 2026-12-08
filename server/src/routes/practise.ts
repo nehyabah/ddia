@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db } from "../db.js";
 import { HttpError } from "../http.js";
 import { masteryByChapter } from "../progress.js";
-import { CHAPTER_SKILLS, COMPETENCIES, KIND_SKILLS, SKILLS, codingSkills, designSkills, practicalSkills, puzzleSkills } from "../skills.js";
+import { CHAPTER_SKILLS, COMPETENCIES, KIND_SKILLS, SKILLS, codingSkills, designSkills, practicalSkills } from "../skills.js";
 import { content, practical } from "./prep.js";
 import { ladder, ladderSkills, prSkills, prs } from "./debugging.js";
 import { CATEGORY_LABEL, repoSkills, repos } from "./repos.js";
@@ -34,7 +34,6 @@ export const TRACKS = [
 /** Pack switches: company-specific content is hidden unless you target that company. */
 export const packOn = (u: number, id: string) => targetCompanies(u).includes(id);
 const isMongoChapter = (tag: string | null) => !!tag && /^DB\d*$/.test(tag);
-const mongoPuzzle = (topic: string) => /mongodb/i.test(topic);
 
 export function allItems(u: number): Item[] {
   const items: Item[] = [];
@@ -46,11 +45,6 @@ export function allItems(u: number): Item[] {
     if (locks.get(c.id)?.locked) continue;
     const label = c.tag ?? `Ch ${c.id}`;
     items.push({ kind: "chapter", id: String(c.id), title: `${label}: ${c.title}`, to: `/chapter/${c.id}`, mode: "quick", done: (mastery.get(c.id) ?? 0) >= 80, skills: CHAPTER_SKILLS[c.id] ?? [] });
-  }
-  const pz = new Map((db.prepare("SELECT puzzle_id, solved FROM puzzle_progress WHERE user_id = ?").all(u) as { puzzle_id: string; solved: number }[]).map((r) => [r.puzzle_id, r.solved]));
-  for (const p of db.prepare("SELECT id, track, topic, level, data FROM puzzles ORDER BY position").all() as { id: string; track: string; topic: string; level: string; data: string }[]) {
-    if (mongoPuzzle(p.topic) && !mongo) continue;
-    items.push({ kind: "puzzle", id: p.id, title: (JSON.parse(p.data) as { title: string }).title, to: `/puzzles/p/${p.id}`, mode: "quick", done: !!pz.get(p.id), level: p.level, skills: puzzleSkills(p.track, p.topic) });
   }
   const est = new Map((db.prepare("SELECT drill_id, solved FROM est_progress WHERE user_id = ?").all(u) as { drill_id: string; solved: number }[]).map((r) => [r.drill_id, r.solved]));
   try {

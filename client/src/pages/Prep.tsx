@@ -73,7 +73,7 @@ export function PlanCard({ plan, compact }: { plan: Plan; compact?: boolean }) {
 }
 
 /* ---------- mock interview ---------- */
-type MockItem = { kind: "card" | "puzzle" | "design" | "story"; id: string; title: string; question: string; minutes: number };
+type MockItem = { kind: "card" | "drill" | "design" | "story"; id: string; title: string; question: string; minutes: number };
 type Mock = { id: number; startedAt: number; endsAt: number; finishedAt: number | null; items: MockItem[]; scores: (number | null)[]; total: number | null; overtime?: boolean };
 
 export function MockPage() {
@@ -102,7 +102,7 @@ export function MockPage() {
     <>
       <Link to="/interview" className="back"><Icon name="back" />Interview</Link>
       <h2>Mock interview</h2>
-      <p className="lede">Four questions, timed like the real thing: a concept, a systems puzzle, a design section and a behavioural question. Each answer is reviewed; you get one scorecard at the end.</p>
+      <p className="lede">Four questions, timed like the real thing: a concept, a distributed-systems explanation, a design section and a behavioural question. Each answer is reviewed; you get one scorecard at the end.</p>
       <section className="panel">
         <ul className="tidy small"><li>About 45 minutes. The clock keeps running if you leave.</li><li>Answer out loud first, then type the key points.</li><li>Don’t look anything up. That’s the point.</li></ul>
         <button className="primary" style={{ width: "100%" }} onClick={start}>Start mock interview</button>
@@ -125,7 +125,7 @@ export function MockPage() {
             <p className="small muted">{Math.floor(sec / 60)} min {sec % 60}s{mock.overtime ? " · over time" : ""}</p></div>
         </section>
         <div className="list">{mock.items.map((it, k) => (
-          <div key={k} className="listrow"><span className="lr-t"><b>{it.title}</b><small>{({ card: "Concept", puzzle: "Systems puzzle", design: "System design", story: "Behavioural" })[it.kind]}</small></span>
+          <div key={k} className="listrow"><span className="lr-t"><b>{it.title}</b><small>{({ card: "Concept", drill: "Distributed systems", design: "System design", story: "Behavioural" })[it.kind]}</small></span>
             <span className="mx-s" style={{ color: tone((mock.scores[k] ?? 0) * 10) }}>{mock.scores[k] ?? "–"}<small>/10</small></span></div>
         ))}</div>
         <button className="primary" style={{ width: "100%" }} onClick={() => { setMock(null); reload(); }}>Done</button>
@@ -144,7 +144,7 @@ export function MockPage() {
         <span className="small muted">{i + 1}/{mock.items.length}</span>
       </div>
       <section className="panel">
-        <div className="eyebrow">{({ card: "Concept", puzzle: "Systems puzzle", design: "System design", story: "Behavioural" })[it.kind]} · ~{it.minutes} min</div>
+        <div className="eyebrow">{({ card: "Concept", drill: "Distributed systems", design: "System design", story: "Behavioural" })[it.kind]} · ~{it.minutes} min</div>
         <h3 style={{ margin: "4px 0 8px", display: "flex", alignItems: "center", gap: 8 }}>{it.title}<SpeakButton text={`${it.title}. ${it.question}`} /></h3>
         <Prose text={it.question} />
       </section>

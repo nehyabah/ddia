@@ -1,7 +1,6 @@
 import { Router } from "express";
 import { db } from "../db.js";
 import { content } from "./prep.js";
-import { getPuzzle } from "./puzzles.js";
 
 /** Everything you've written and had reviewed, newest first, with where it came from. */
 export const history = Router();
@@ -21,7 +20,7 @@ function describe(kind: string, ref: string): { title: string; to: string | null
       const r = db.prepare("SELECT prompt, chapter_id ch FROM drills WHERE id = ?").get(Number(ref)) as { prompt: string; ch: number } | undefined;
       return { title: r?.prompt ?? "Drill", to: r ? `/chapter/${r.ch}/drill` : null };
     }
-    if (kind === "puzzle") return { title: getPuzzle(ref).title, to: `/puzzles/p/${ref}` };
+    if (kind === "puzzle") return { title: "Systems puzzle (retired)", to: null };
     if (kind === "design") {
       const [pid, key] = ref.split(":");
       const p = content.design.find((x) => x.id === pid);

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db } from "../db.js";
 import { HttpError } from "../http.js";
 import { localDay } from "../progress.js";
-import { CHAPTER_SKILLS, COMPETENCIES, KIND_SKILLS, SKILL, SKILLS, codingSkills, designSkills, practicalSkills, puzzleSkills, type CompetencyId } from "../skills.js";
+import { CHAPTER_SKILLS, COMPETENCIES, KIND_SKILLS, SKILL, SKILLS, codingSkills, designSkills, practicalSkills, type CompetencyId } from "../skills.js";
 import { content, practical } from "./prep.js";
 import { ladder, ladderSkills, prSkills, prs } from "./debugging.js";
 import { repoSkills, repos } from "./repos.js";
@@ -113,10 +113,6 @@ export function ingest(u: number) {
       put(u, { source: `m:${r.ex_id}`, skills: KIND_SKILLS.mongo, kind: r.solved && r.attempts <= 2 ? "solo" : "apply", item: r.ex_id, score: r.solved, unseen: r.solved === 1 && r.attempts === 1, at: r.updated_at });
     for (const r of safeAll<{ drill_id: string; attempts: number; solved: number; updated_at: number }>("SELECT drill_id, attempts, solved, updated_at FROM est_progress WHERE user_id = ?", u))
       put(u, { source: `e:${r.drill_id}`, skills: KIND_SKILLS.estimation, kind: r.solved && r.attempts === 1 ? "solo" : "apply", item: r.drill_id, score: r.solved, unseen: r.solved === 1 && r.attempts === 1, at: r.updated_at });
-    for (const r of safeAll<{ puzzle_id: string; track: string; topic: string; solved_day: string | null; revealed: number }>(
-      "SELECT pp.puzzle_id, p.track, p.topic, pp.solved_day, pp.revealed FROM puzzle_progress pp JOIN puzzles p ON p.id = pp.puzzle_id WHERE pp.user_id = ? AND pp.solved = 1", u))
-      put(u, { source: `z:${r.puzzle_id}`, skills: puzzleSkills(r.track, r.topic), kind: r.revealed ? "recall" : "scaffold", item: r.puzzle_id, score: r.revealed ? 0.5 : 1,
-        at: r.solved_day ? new Date(r.solved_day + "T12:00:00").getTime() : Date.now() });
     // Debugging ladder: solved with no hints in ≤2 runs = independent; hints = assisted; many runs = applied.
     for (const r of safeAll<{ item_id: string; runs: number; hints: number; best_passed: number; solved: number; solved_runs: number | null; updated_at: number }>(
       "SELECT item_id, runs, hints, best_passed, solved, solved_runs, updated_at FROM ladder_progress WHERE user_id = ? AND runs > 0", u)) {
@@ -160,7 +156,6 @@ export function ingest(u: number) {
 function gradeSkills(kind: string, ref: string): string[] {
   if (kind === "card") { const r = db.prepare("SELECT chapter_id ch FROM cards WHERE id = ?").get(Number(ref)) as { ch: number } | undefined; return CHAPTER_SKILLS[r?.ch ?? 0] ?? []; }
   if (kind === "drill") { const r = db.prepare("SELECT chapter_id ch FROM drills WHERE id = ?").get(Number(ref)) as { ch: number } | undefined; return [...(CHAPTER_SKILLS[r?.ch ?? 0] ?? []), "comm.explain"]; }
-  if (kind === "puzzle") { const r = db.prepare("SELECT track, topic FROM puzzles WHERE id = ?").get(ref) as { track: string; topic: string } | undefined; return r ? puzzleSkills(r.track, r.topic) : []; }
   if (kind === "design") { const p = content.design.find((x) => x.id === ref.split(":")[0]); return designSkills(p?.type); }
   if (kind === "coding") { const p = content.coding.find((x) => x.id === ref); return p ? codingSkills(p as never) : []; }
   if (kind === "followup") { const i = ref.indexOf(":"); return gradeSkills(ref.slice(0, i), ref.slice(i + 1)); }
@@ -256,7 +251,6 @@ function skillsWithContent() {
   if (contentCache) return contentCache;
   const s = new Set<string>();
   Object.values(CHAPTER_SKILLS).flat().forEach((x) => s.add(x));
-  for (const r of safeAll<{ track: string; topic: string }>("SELECT DISTINCT track, topic FROM puzzles")) puzzleSkills(r.track, r.topic).forEach((x) => s.add(x));
   content.coding.forEach((p) => codingSkills(p as never).forEach((x) => s.add(x)));
   content.design.forEach((p) => designSkills(p.type).forEach((x) => s.add(x)));
   practical.forEach((p) => practicalSkills(p.kind).forEach((x) => s.add(x)));

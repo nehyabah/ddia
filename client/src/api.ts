@@ -119,22 +119,6 @@ export type SearchResult = {
   questions: { id: number; prompt: string; answer: string; explanation: string; chapterId: number; chapterLabel: string }[];
 };
 
-export type Level = "beginner" | "intermediate" | "advanced" | "expert";
-
-/* ---------- puzzles ---------- */
-export type PuzzleTrack = { id: string; label: string; count: number; solved: number; topics: { topic: string; count: number; solved: number }[] };
-export type PuzzleView = {
-  id: string; track: string; trackLabel: string; level: Level; topic: string; title: string; kind: "parsons" | "blanks" | "theory";
-  prompt: string; attempts: number; solved: boolean; revealed: boolean; bestScore: number | null; xp: number; passScore: number; revealAfter: number;
-  pool?: string[]; slots?: number; code?: string; blanks?: { options: string[] }[]; question?: string; hint?: string | null;
-  reveal?: PuzzleReveal;
-};
-export type PuzzleReveal = {
-  explanation: string; solution: string | null; expectedOutput: string | null; lines: string[] | null;
-  answers: number[] | null; modelAnswer: string | null; keyPoints: string[] | null;
-};
-export type PuzzleCheck = { correct: boolean; detail: boolean[]; attempts: number; xp: number; canReveal: boolean; newBadges: Badge[]; reveal?: PuzzleReveal };
-
 /* ---------- weekly report ---------- */
 export type WeeklyReport = {
   user: { username: string; email: string | null };
@@ -142,7 +126,7 @@ export type WeeklyReport = {
   totals: {
     activeMinutes: number; prevActiveMinutes: number; xp: number; prevXp: number; daysActive: number; goalDays: number;
     questions: number; questionAccuracy: number | null;
-    cardsRead: number; puzzlesSolved: number; aiGraded: number; aiAvg: number | null; aiPassed: number;
+    cardsRead: number; aiGraded: number; aiAvg: number | null; aiPassed: number;
     streak: number; bestStreak: number; level: number; totalXp: number;
   };
   days: { day: string; minutes: number; xp: number }[];

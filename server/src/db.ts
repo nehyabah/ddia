@@ -158,6 +158,9 @@ DROP TABLE IF EXISTS java_attempts;
 DROP TABLE IF EXISTS java_srs;
 DROP TABLE IF EXISTS java_lessons;
 DROP TABLE IF EXISTS java_challenges;
+-- Systems puzzles were removed too.
+DROP TABLE IF EXISTS puzzle_progress;
+DROP TABLE IF EXISTS puzzles;
 `);
 
 /** Stable content ids: chapter * 1000 + index within chapter. */

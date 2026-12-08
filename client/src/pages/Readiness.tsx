@@ -6,7 +6,7 @@ import { Icon, Ring } from "../components/ui";
 type Signals = { knowledge: number | null; accuracy: number | null; practice: number | null; explanation: number | null; coverage: number | null };
 type AreaR = {
   id: string; label: string; weight: number; score: number; band: string; confidence: "low" | "medium" | "high"; evidence: number;
-  idleDays: number | null; decayed: boolean; signals: Signals; items: { questions: number; puzzles: number };
+  idleDays: number | null; decayed: boolean; signals: Signals; items: { questions: number };
   weakest?: keyof Signals; action: { label: string; to: string };
 };
 export type Readiness = {
@@ -18,7 +18,7 @@ export type Readiness = {
 const COLS: { k: keyof Signals; label: string; short: string; help: string }[] = [
   { k: "knowledge", label: "Knowledge", short: "Know", help: "Spaced-repetition strength of the questions and bugs in this area." },
   { k: "accuracy", label: "Accuracy", short: "Acc", help: "Your quiz and bug-fix accuracy over the last 30 days." },
-  { k: "practice", label: "Practice", short: "Prac", help: "Systems puzzles solved." },
+  { k: "practice", label: "Practice", short: "Prac", help: "Hands-on work: coding, design, MongoDB lab." },
   { k: "explanation", label: "Explaining", short: "Expl", help: "Best review scores on written answers in this area." },
   { k: "coverage", label: "Coverage", short: "Cov", help: "How much of the area’s material you’ve touched at all." },
 ];
@@ -56,7 +56,7 @@ export function ReadinessPage() {
   return (
     <>
       <h2>Interview readiness</h2>
-      <p className="lede">Calculated from every quiz, bug fix, puzzle and reviewed answer you’ve done. It only rises with real evidence.</p>
+      <p className="lede">Calculated from every quiz, exercise and reviewed answer you’ve done. It only rises with real evidence.</p>
 
       <section className="panel readyhero">
         <Ring value={data.overall} size={132} stroke={11} color={tone(data.overall)}>
