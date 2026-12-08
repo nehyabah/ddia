@@ -4,7 +4,7 @@ import { useLoad, useProfile } from "../state";
 import { Icon, type IconName } from "../components/ui";
 import { Pic } from "../components/Art";
 import { WarmUp, Welcome } from "./Momentum";
-import { ThisWeekCard } from "./Career";
+import { Setup, ThisWeekCard } from "./Career";
 
 const BADGE_ICON: Record<string, IconName> = {
   first: "check", combo5: "flame", combo10: "flame", perfect: "star", matcher: "puzzle", reader: "book",
@@ -16,6 +16,7 @@ export function Home() {
   const nav = useNavigate();
   const { profile } = useProfile();
   const { data: next, error } = useLoad(() => api.get<NextStep>("/next"), []);
+  if (profile && !profile.onboarded) return <Setup />;
   if (error) return <p className="err">{error}</p>;
   if (!next || !profile) return <div className="center">Loading…</div>;
   return (

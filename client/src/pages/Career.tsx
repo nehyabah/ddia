@@ -69,6 +69,61 @@ export function ThisWeekCard() {
   );
 }
 
+const COMPANIES = [{ id: "mongodb", name: "MongoDB" }, { id: "microsoft", name: "Microsoft" }, { id: "stripe", name: "Stripe" }];
+
+/** First run: what the six months look like, when your interview is, and who you're aiming at. Then week 1 starts today. */
+export function Setup() {
+  const { refresh, toast } = useProfile();
+  const { data } = useLoad(() => api.get<Roadmap>("/roadmap"), []);
+  const [hasDate, setHasDate] = useState(false);
+  const [date, setDate] = useState("");
+  const [companies, setCompanies] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const min = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const weeks = hasDate && date ? Math.max(4, Math.round((new Date(date + "T12:00:00").getTime() - Date.now()) / (7 * 86400000))) : 24;
+  async function start(e: FormEvent) {
+    e.preventDefault();
+    if (hasDate && !date) return toast("Pick your interview date, or choose “No date yet”.");
+    setBusy(true);
+    try { await api.post("/onboarding", { date: hasDate ? date : null, companies }); await refresh(); }
+    catch (err) { toast((err as Error).message); setBusy(false); }
+  }
+  return (
+    <form className="setup" onSubmit={start}>
+      <h2>Your plan</h2>
+      <p className="lede">This app is a six-month roadmap. Each week has a few goals; Today always shows the one thing to do next. Two questions and you’re in.</p>
+      {data && (
+        <section className="panel">
+          <div className="eyebrow">The six months</div>
+          <ol className="setup-months">
+            {data.months.map((m) => <li key={m.n}><b>{m.title}</b><small className="muted"> · {m.phase} · {m.focus.join(", ")}</small></li>)}
+          </ol>
+        </section>
+      )}
+      <section className="panel">
+        <h3 style={{ marginTop: 0 }}>When is your interview?</h3>
+        <div className="seg">
+          <button type="button" className={!hasDate ? "on" : ""} onClick={() => setHasDate(false)}>No date yet</button>
+          <button type="button" className={hasDate ? "on" : ""} onClick={() => setHasDate(true)}>I have a date</button>
+        </div>
+        {hasDate && <input className="field" type="date" min={min} value={date} onChange={(e) => setDate(e.target.value)} style={{ maxWidth: 220 }} />}
+        <p className="small muted" style={{ marginBottom: 0 }}>{weeks} weeks{hasDate && date ? " until your interview: the months stretch or compress to fit" : ", the full six months"}. You can change this later under You.</p>
+      </section>
+      <section className="panel">
+        <h3 style={{ marginTop: 0 }}>Aiming at a company? <span className="small muted">optional</span></h3>
+        <div className="themegrid">
+          {COMPANIES.map((c) => {
+            const on = companies.includes(c.id);
+            return <button type="button" key={c.id} className={`themechip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => setCompanies(on ? companies.filter((x) => x !== c.id) : [...companies, c.id])}>{on ? "✓ " : ""}{c.name}</button>;
+          })}
+        </div>
+        <p className="small muted" style={{ marginBottom: 0 }}>Adds company-specific prep in the last month. MongoDB also adds its database chapters and query lab.</p>
+      </section>
+      <button className="primary" style={{ width: "100%" }} disabled={busy}>{busy ? "Starting…" : "Start week 1"}</button>
+    </form>
+  );
+}
+
 export function RoadmapPage() {
   const { toast } = useProfile();
   const { data, setData } = useLoad(() => api.get<Roadmap>("/roadmap"), []);

@@ -57,6 +57,11 @@ CREATE TABLE IF NOT EXISTS est_progress (
 {
   const cols = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
   if (!cols.includes("prep_start")) db.exec("ALTER TABLE users ADD COLUMN prep_start TEXT");
+  if (!cols.includes("onboarded_at")) {
+    db.exec("ALTER TABLE users ADD COLUMN onboarded_at INTEGER");
+    // People already studying keep their roadmap; only new accounts see the setup.
+    db.exec("UPDATE users SET onboarded_at = 0 WHERE id IN (SELECT DISTINCT user_id FROM xp_events)");
+  }
 }
 
 export const career = Router();
@@ -387,6 +392,17 @@ export function nextStep(u: number) {
   if (after) { const c = open(after.checks)[0]; return pick(c, `Week ${wk.n} done. Head start on week ${after.n}: ${c.have}/${c.need}`); }
   return { kind: "done", label: "Practise", to: "/practise", sub: "Every roadmap goal is done. Keep your skills sharp.", goal: null };
 }
+/** First-run setup: interview date (or the default six months) and target companies, then the roadmap starts today. */
+career.post("/onboarding", (req, res) => {
+  const date = req.body?.date ? String(req.body.date) : null;
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new HttpError(400, "Date must be YYYY-MM-DD");
+  if (date && date <= localDay()) throw new HttpError(400, "Pick a date in the future");
+  const raw: unknown[] = Array.isArray(req.body?.companies) ? req.body.companies : [];
+  const companies = raw.filter((x): x is string => typeof x === "string" && content.companies.some((c) => c.id === x));
+  db.prepare("UPDATE users SET interview_date = ?, target_companies = ?, prep_start = ?, onboarded_at = ? WHERE id = ?")
+    .run(date, JSON.stringify(companies), localDay(), Date.now(), req.userId);
+  res.json(roadmap(req.userId!));
+});
 career.get("/next", (req, res) => res.json(nextStep(req.userId!)));
 
 career.put("/roadmap/start", (req, res) => {

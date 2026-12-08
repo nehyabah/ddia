@@ -50,6 +50,7 @@ export function profile(userId: number) {
     xpToday: xpToday(userId),
     dailyGoal: u.daily_goal,
     dueCount: dueCount(userId),
+    onboarded: (db.prepare("SELECT onboarded_at FROM users WHERE id = ?").get(userId) as { onboarded_at: number | null } | undefined)?.onboarded_at != null,
     badges: Object.entries(BADGES).map(([id, label]) => ({ id, label, earned: earned.has(id) })),
   };
 }

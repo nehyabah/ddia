@@ -69,7 +69,7 @@ export type Profile = {
   user: { id: number; username: string };
   xp: number; level: number; into: number; need: number;
   streak: number; bestStreak: number; studiedToday: boolean;
-  xpToday: number; dailyGoal: number; dueCount: number;
+  xpToday: number; dailyGoal: number; dueCount: number; onboarded: boolean;
   badges: Badge[];
 };
 
